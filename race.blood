@@ -254,9 +254,13 @@ priv fn cost(car: Driver, lane: f64, other: Driver, length: f64) -> f64 {
 
 priv fn choose(r: Race, index: u64, player: Driver, length: f64) -> f64 {
     let car = r.field[index]
-    let ideal = car.home * 0.54 + clamp(car.bend * 111.0, -3.2, 3.2)
+    let pro = r.difficulty == 2.0
+    let ideal = if pro {
+        car.home * 0.32 + clamp(car.bend * 171.0, -4.25, 4.25)
+    } else { car.home * 0.54 + clamp(car.bend * 111.0, -3.2, 3.2) }
     let until_box = car.next_box - car.distance
-    let collecting = until_box > 10.0 && until_box < 115.0 && car.item == 0.0
+    let lookahead = if pro { 151.0 } else { 115.0 }
+    let collecting = until_box > 10.0 && until_box < lookahead && car.item == 0.0
     let recover = r.distance - car.distance > 48.0
     let best: f64 = 10000.0
     let choice = car.line
@@ -268,6 +272,14 @@ priv fn choose(r: Race, index: u64, player: Driver, length: f64) -> f64 {
             if recover && item == 3.0 { score -= 11.0 }
             if !recover && item == 1.0 && index % 3 == 0 { score -= 6.4 }
             if !recover && item == 3.0 && index % 3 == 2 { score -= 4.7 }
+            // Some opponents defend against the pulse and some chase the
+            // gold capsule. Never cross an occupied lane to get there.
+            if pro && !recover && item == 3.0 && (index % 3 == 1 || index % 3 == 2) {
+                score -= 4.5
+            }
+            if pro && car.shield == 0.0 && item == 1.0 && index % 3 == 0 && car.distance < 125.0 {
+                score -= 3.5
+            }
         }
         score += cost(car, lane, player, length)
         for j in 0..COUNT {
@@ -313,7 +325,8 @@ priv fn drive(r: Race, index: u64, player: Driver, length: f64) -> Driver {
     decay(mut car.recovery)
     if car.decision == 0.0 {
         car.line = choose(r, index, player, length)
-        car.decision = 0.32 + index.to_f64() * 0.013
+        let period = 0.32 + index.to_f64() * 0.013
+        car.decision = if r.difficulty == 2.0 { period * 0.71 } else { period }
     }
     let corner = clamp(magnitude(car.bend) * 39.0 - 0.27, 0.0, 1.0)
     let gap = r.distance - car.distance
@@ -323,16 +336,24 @@ priv fn drive(r: Race, index: u64, player: Driver, length: f64) -> Driver {
     let reserve = if (r.breakaway > 0.0 && gap < 135.0) || car.lockout > 0.0 { 0.0 } else {
         clamp((gap - 15.0) * 0.174, 0.0, 12.5)
     }
-    let conserve = clamp((-gap - 21.0) * 0.22, 0.0, 20.0)
+    let pro = r.difficulty == 2.0
+    let conserve = if pro {
+        clamp((-gap - 72.0) * 0.073, 0.0, 9.0)
+    } else { clamp((-gap - 21.0) * 0.22, 0.0, 20.0) }
     let target = car.pace + 4.5 + (car.top_speed - 65.0) * 0.62 + diff * 6.4 + reserve - conserve - corner * 8.3 / car.grip
-    if car.recovery == 0.0 && gap > 3.0 && corner < 0.45 && r.breakaway == 0.0 && car.lockout == 0.0 {
-        car.dash = 1.84
-        car.recovery = 13.0 - index.to_f64() * 0.44
+    // At the highest level rivals also spend nitro to defend a narrow lead.
+    // Keep it for a straight where it won't be wasted behind a launch.
+    let challenge = if pro { -28.0 } else { 3.0 }
+    if car.recovery == 0.0 && gap > challenge && corner < 0.45 && r.breakaway == 0.0 && car.lockout == 0.0 && (!pro || car.rocket == 0.0) {
+        car.dash = if pro { 2.71 } else { 1.84 }
+        car.recovery = if pro { 10.36 - index.to_f64() * 0.26 } else { 13.0 - index.to_f64() * 0.44 }
     }
     if car.dash > 0.0 { target += 7.5 }
-    target = clamp(target, 23.0, 79.0)
+    let cap = if pro && car.dash > 0.0 { car.top_speed + 17.0 } else { 79.0 }
+    target = clamp(target, 23.0, cap)
     if car.rocket > 0.0 { target = 112.0 - corner * 11.0 }
-    let lateral = clamp((car.line - car.lane) * 2.95, -4.35, 4.35)
+    let reach = if pro { 5.86 } else { 4.35 }
+    let lateral = clamp((car.line - car.lane) * 2.95, -reach, reach)
     car.lateral += (lateral - car.lateral) * DT * 7.5 * car.grip
     follow(mut car, player, length, mut target)
     for j in 0..COUNT {
@@ -637,7 +658,7 @@ priv fn tactics(mut r: Race, length: f64) {
             if car.item == 0.0 {
                 car.item = power_at(car.lane, car.rack)
                 car.carried = 0.0
-                car.think = 0.42 + i.to_f64() * 0.077
+                car.think = if r.difficulty == 2.0 { 0.21 + i.to_f64() * 0.04 } else { 0.42 + i.to_f64() * 0.077 }
             }
             car.rack += 1.0
             if car.rack >= 3.0 { car.rack = 0.0 }
@@ -645,7 +666,8 @@ priv fn tactics(mut r: Race, length: f64) {
         }
         let behind = gap_to(r.distance - car.distance, length)
         if car.think == 0.0 && car.lockout == 0.0 {
-            if car.item == 3.0 && behind > 2.0 - 5.0 * r.difficulty && magnitude(car.bend) < 0.015 &&
+            let press = if r.difficulty == 2.0 { -126.0 } else { 2.0 - 5.0 * r.difficulty }
+            if car.item == 3.0 && behind > press && magnitude(car.bend) < 0.015 &&
                 car.rocket == 0.0 && (behind >= 135.0 || (r.rocket == 0.0 && active_rockets < 1.0 + r.difficulty)) {
                 car.rocket = 3.15
                 car.item = 0.0
@@ -861,4 +883,32 @@ test "traction, gear ratios and impact masses distinguish the selected car" {
     }
     assert buggy.speed == buggy.top_speed
     assert sport.speed == sport.top_speed
+}
+
+test "expert rivals defend a close lead but do not copy a player rocket" {
+    let race = Race { distance: 300.0, speed: 59.0 }
+    race.field[0] = Driver { distance: 339.0, item: 3.0, speed: 64.0, next_box: 555.0 }
+    tactics(mut race, 1500.0)
+    assert race.field[0].rocket == 0.0
+    race.difficulty = 2.0
+    race.rocket = 2.0
+    tactics(mut race, 1500.0)
+    assert race.field[0].rocket == 0.0 && race.field[0].item == 3.0
+    race.rocket = 0.0
+    tactics(mut race, 1500.0)
+    assert race.field[0].rocket == 3.15 && race.field[0].item == 0.0
+    assert race.field[0].distance == 339.0 && race.field[0].speed == 64.0
+}
+
+test "an expert spends dash on a clear straight and respects a pulse lockout" {
+    let r = Race { difficulty: 2.0, distance: 227.0 }
+    let player = Driver { distance: 227.0, speed: 58.0 }
+    r.field[3] = Driver { distance: 245.0, speed: 63.0, pace: 60.0, lockout: 3.0 }
+    let coasting = drive(r, 3, player, 1600.0)
+    assert coasting.dash == 0.0
+    r.field[3].lockout = 0.0
+    let chasing = drive(r, 3, player, 1600.0)
+    assert chasing.dash > 2.0
+    assert chasing.speed > coasting.speed
+    assert chasing.distance > 245.0 && chasing.distance < 245.55
 }

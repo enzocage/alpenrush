@@ -297,3 +297,151 @@ test('Default supercharged car spins the rear tyres on launch and settles when t
   assert.equal(race.wheelspin, 0)
   assert.ok(race.speed + 0.5 < sprint)
 })
+
+import { drivetrain, motors, motorSettings, passBy, enclosure } from './acoustics.js'
+test('Each vehicle has a bounded engine profile. Electric drive stays in D and is silent at rest', () => {
+  assert.equal(motors.length, roster.length)
+  assert.equal(new Set(motors.map((v) => v.join('/'))).size, 12)
+  for (const { id } of roster)
+    for (const v of [0, 12, 43, 69, 87, 112]) {
+      const engine = motorSettings(id, v, 0.25, true, 0)
+      assert.ok(engine.pitch > 0.45 && engine.pitch < 2.6)
+      assert.equal(motorSettings(id, v, 0.25, true, 1).level, 0)
+      assert.ok(engine.level < 1 && engine.cutoff > 300)
+      if (id === 11) assert.equal(drivetrain(v, id).gear, 'D')
+    }
+  assert.equal(motorSettings(11, 0, 0, false, 0).level, 0)
+  assert.equal(motorSettings(2, 0, 0, false, 0).sample, 0)
+  assert.equal(drivetrain(112).gear, 7)
+})
+test('Passing traffic pans, respects the lap seam and drops in pitch when receding', () => {
+  const left = { speed: 62, lane: -3, distance: 995 },
+    right = { speed: 58, lane: 2, distance: 5 }
+  const race = { speed: 41, lane: 0, distance: 1, rivals: [left, right] }
+  const [a, b] = passBy(race, 1000)
+  assert.ok(a.level > 0 && a.pan < 0 && b.level > 0 && b.pan > 0)
+  left.distance = 7
+  assert.ok(a.pitch > passBy(race, 1000)[0].pitch)
+  right.stun = 1
+  left.distance = 75
+  assert.deepEqual(passBy(race, 1000), [null, null])
+  for (const course of ['alps', 'city', 'desert', 'polar']) assert.equal(enclosure(course, 0), 0)
+  assert.ok(enclosure('polar', 540) > 0.9 && enclosure('polar', 610) < 0.1)
+  assert.equal(enclosure('city', 1750), 1)
+})
+
+import { Cup, points, classify, recordKey, records, format } from './competition.js'
+
+test('Results use photo finish times, then distance at the flag, and keep car IDs stable', () => {
+  const rivals = Array.from({ length: 11 }, (_, i) => ({ finish: 0, distance: 100 + i }))
+  rivals[2] = { finish: 81.002, distance: 300.7 }
+  rivals[3] = { finish: 81.001, distance: 300.1 }
+  rivals[4] = { finish: 81.003, distance: 300.3 }
+  const standings = classify({ rivals, place: 2, elapsed: 81.002, distance: 300.5 }, 2)
+  assert.deepEqual(
+    standings.map((r) => r.id),
+    [4, 2, 3, 5, 11, 10, 9, 8, 7, 6, 1, 0],
+  )
+  assert.equal(standings[1].time, 81.002)
+  assert.equal(standings[4].time, 0)
+  rivals[10].distance = 413
+  assert.equal(standings[4].distance, 110)
+})
+test('Cup rotates to the selected track. A round scores once, countback breaks ties', () => {
+  for (let i = 0; i < routes.length; i++) {
+    const cup = new Cup(routes, i)
+    assert.equal(cup.next, routes[i].id)
+    assert.equal(new Set(cup.order).size, 4)
+    const reversed = [roster[1], roster[0], ...roster.slice(2)]
+    assert.equal(cup.record(cup.next, roster), true)
+    assert.equal(cup.record(routes[i].id, roster), false)
+    assert.equal(cup.record(cup.next, reversed), true)
+    assert.equal(cup.standings()[0].id, 1)
+    assert.equal(cup.standings()[0].score, 45)
+    cup.record(cup.next, reversed)
+    cup.record(cup.next, roster)
+    assert.ok(cup.complete)
+    assert.equal(cup.record(cup.next, roster), false)
+    const totals = cup.standings()
+    assert.equal(totals[0].id, 0)
+    assert.equal(totals[11].score, 4)
+    assert.equal(
+      totals.reduce((s, r) => s + r.score, 0),
+      4 * points.reduce((s, n) => s + n, 0),
+    )
+  }
+  const tied = new Cup(routes, 0)
+  // 25 + 11 vs 16 + 20. The win prevails over the higher last finish.
+  tied.record(tied.next, [roster[0], roster[2], roster[1], ...roster.slice(3)])
+  tied.record(tied.next, [roster[3], roster[1], roster[4], roster[2], roster[0], ...roster.slice(5)])
+  const ids = tied.standings().map((r) => r.id)
+  assert.ok(ids.indexOf(0) < ids.indexOf(1))
+})
+test('Records are independent for each course, car and difficulty and compare at millisecond precision', () => {
+  const keys = routes.flatMap((t) =>
+    roster.flatMap((c) => [0, 1, 2].map((d) => recordKey(t.id, c.id, d))),
+  )
+  assert.equal(new Set(keys).size, 144)
+  const initial = records(null, { elapsed: 91.00123, best: 27.4319 })
+  assert.deepEqual(initial.result, { time: 91001, lap: 27432 })
+  assert.ok(initial.first)
+  const lap = records(initial.result, { elapsed: 91.00099, best: 27.2085 })
+  assert.ok(!lap.first && !lap.faster && lap.betterLap)
+  const total = records(lap.result, { elapsed: 90.12, best: 27.9 })
+  assert.equal(total.gain, 881)
+  assert.deepEqual(total.result, { time: 90120, lap: 27209 })
+  assert.equal(records({ time: -1, lap: 'bad' }, { elapsed: 91.00123, best: 27.4319 }).first, true)
+  assert.equal(format(3599.9999), '60:00.000')
+})
+
+import { Controller, axis } from './controller.js'
+test('A standard gamepad filters drift, uses analog triggers and reports each press once', () => {
+  const pad = new Controller()
+  const device = {
+    index: 1,
+    connected: true,
+    mapping: 'standard',
+    axes: [0.08, 0],
+    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+  }
+  const scan = () => pad.read([null, { ...device, index: 0, mapping: '' }, device])
+  assert.equal(scan(), false)
+  assert.equal(pad.index, 1)
+  assert.equal(pad.steer, 0)
+  assert.equal(axis(-1), -1)
+  assert.equal(axis(NaN), 0)
+  device.axes[0] = -0.55
+  device.buttons[7].value = 0.53
+  device.buttons[2].pressed = true
+  scan()
+  assert.ok(pad.steer < -0.25 && pad.steer > -0.5)
+  assert.ok(Math.abs(pad.gas - 0.5) < 1e-10)
+  assert.equal(pad.tap('item'), true)
+  scan()
+  assert.equal(pad.tap('item'), false)
+  pad.release()
+  scan()
+  assert.equal(pad.gas, 0)
+  device.buttons[7].value = 0
+  scan()
+  device.buttons[6].value = 0.4
+  device.buttons[15].pressed = true
+  scan()
+  assert.equal(pad.steer, 1)
+  assert.ok(pad.brake > 0.3 && pad.brake < 0.45)
+  assert.equal(pad.read([]), true)
+  assert.equal(pad.brake, 0)
+  assert.equal(pad.steer, 0)
+  assert.equal(pad.read([]), false)
+})
+test('Analog throttle and steering reach Blood without being rounded to switches', () => {
+  selectRoute(0)
+  const run = (gas, steer) => {
+    const race = createRace(wasm)
+    for (let i = 0; i < 105; i++) race.tick(gas, 0, steer, 0, length)
+    return [race.speed, race.lane]
+  }
+  const [v, s] = run(0.5, 0.4)
+  assert.ok(v > 1 && v < run(1, 0.4)[0] * 0.7)
+  assert.ok(s > 0.05 && s < run(0.5, 1)[1] * 0.6)
+})

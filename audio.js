@@ -10,6 +10,16 @@ import subline from './assets/subline.mp3'
 import summit from './assets/summit.mp3'
 import palm from './assets/palm.mp3'
 import ignition from './assets/ignition.mp3'
+import lantern from './assets/lantern.mp3'
+import clutch from './assets/clutch.mp3'
+import boxflat from './assets/boxflat.mp3'
+import sixcyl from './assets/sixcyl.mp3'
+import electric from './assets/current.mp3'
+import { defaultCar } from './roster.js'
+import { length, route } from './track.js'
+import { drivetrain, motors, motorSettings, enclosure, passBy } from './acoustics.js'
+
+const engineBank = [touring, sixcyl, boxflat, electric]
 
 export const playlist = [
   { title: 'Ridgeline', genre: 'Orchester & Breaks', bpm: 152, src: summit },
@@ -22,14 +32,9 @@ export const playlist = [
   { title: 'Palma Azul', genre: 'Latin House', bpm: 128, src: palm },
   { title: 'Apex Soleil', genre: 'Electro', bpm: 132, src: apex, level: 0.69 },
   { title: 'Velocity', genre: 'Drum & Bass', bpm: 174, src: velocity, level: 0.87 },
+  { title: 'Lantern Sprint', genre: 'Taiko & Breaks', bpm: 154, src: lantern },
+  { title: 'Clutch Kick', genre: 'Pop-Punk', bpm: 168, src: clutch },
 ]
-const ratios = [53, 92, 134, 173, 212, 296, 414]
-export function drivetrain(speed) {
-  const kmh = Math.round(3.6 * speed)
-  const index = ratios.findIndex((v) => kmh < v)
-  const gear = index === -1 ? ratios.length : index + 1
-  return { kmh, gear, rpm: Math.max(950, (kmh * 7700) / ratios[gear - 1]) }
-}
 export function preference(key, fallback) {
   try {
     return JSON.parse(localStorage.getItem('alpen:' + key)) ?? fallback
@@ -48,6 +53,8 @@ export class GameAudio {
   music = preference('music', 0.42)
   effects = preference('effects', 0.5)
   motor = preference('motor', 0.25)
+  model = defaultCar
+  samples = new Map()
   song = 0
   preview = false
   auto = preference('radio', true)
@@ -87,21 +94,56 @@ export class GameAudio {
     this.exhaust.type = 'lowpass'
     this.exhaust.Q.value = -4
     this.exhaust.connect(this.engine)
+    // Early reflections are fed only by the motor bus. The radio remains
+    // clear and the motor fader also mutes nearby opponents and the tunnel.
+    this.echo = this.channel(this.master)
+    const walls = ctx.createBiquadFilter()
+    walls.type = 'lowpass'
+    walls.frequency.value = 740
+    this.engine.connect(walls)
+    for (const [seconds, level, side] of [
+      [0.039, 0.247, -0.79],
+      [0.063, 0.192, 0.79],
+      [0.117, 0.115, -0.38],
+    ]) {
+      const delay = ctx.createDelay(0.18)
+      delay.delayTime.value = seconds
+      const send = ctx.createGain()
+      send.gain.value = level
+      walls.connect(delay).connect(send)
+      if (ctx.createStereoPanner) {
+        const pan = ctx.createStereoPanner()
+        pan.pan.value = side
+        send.connect(pan).connect(this.echo)
+      } else send.connect(this.echo)
+    }
     this.decode(ignition)
       .then((b) => {
         this.ignition = b
       })
       .catch(() => {})
-    this.decode(touring)
-      .then((b) => {
-        const loop = ctx.createBufferSource()
-        loop.buffer = b
-        loop.loop = true
-        loop.connect(this.exhaust)
-        loop.start()
-        this.engineLoop = loop
-      })
-      .catch((e) => console.warn('Motor konnte nicht geladen werden', e))
+    this.car(this.model)
+    this.neighbours = []
+    for (const i of [1, 2]) {
+      this.sample(i)
+        .then((buffer) => {
+          const filter = ctx.createBiquadFilter()
+          filter.type = 'lowpass'
+          filter.Q.value = -4
+          filter.frequency.value = 671
+          const pan = ctx.createStereoPanner?.()
+          if (pan) filter.connect(pan)
+          const send = this.channel(this.master)
+          ;(pan ?? filter).connect(send)
+          const loop = ctx.createBufferSource()
+          loop.buffer = buffer
+          loop.loop = true
+          loop.connect(filter)
+          loop.start(0, i * 1.824)
+          this.neighbours[i - 1] = { loop, pan, gain: send.gain }
+        })
+        .catch((e) => console.warn('Umgebungsgeräusch konnte nicht geladen werden', e))
+    }
     this.buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
     const noise = this.buffer.getChannelData(0)
     for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1
@@ -109,6 +151,31 @@ export class GameAudio {
     this.tires = this.noise(1300, 4)
     this.turbo = this.noise(480, 2.1)
     this.play()
+  }
+  sample(index) {
+    if (!this.samples.has(index)) this.samples.set(index, this.decode(engineBank[index]))
+    return this.samples.get(index)
+  }
+  car(id) {
+    this.model = id
+    if (!this.ctx) return
+    const bank = motors[id][0]
+    if (bank === this.loaded && this.engineLoop) return
+    this.sample(bank)
+      .then((buffer) => {
+        if (motors[this.model][0] !== bank || this.loaded === bank) return
+        this.engineLoop?.stop()
+        this.engineLoop?.disconnect()
+        const loop = this.ctx.createBufferSource()
+        loop.buffer = buffer
+        loop.loop = true
+        loop.playbackRate.value = motors[this.model][1]
+        loop.connect(this.exhaust)
+        loop.start()
+        this.engineLoop = loop
+        this.loaded = bank
+      })
+      .catch((e) => console.warn('Motor konnte nicht geladen werden', e))
   }
   captureTrack() {
     if (!this.ctx || !this.enabled || !this.ctx.createMediaStreamDestination) return
@@ -227,19 +294,31 @@ export class GameAudio {
     if (audition) {
       ramp(this.bus.gain, 0)
       ramp(this.engine.gain, 0)
+      ramp(this.echo.gain, 0)
+      this.neighbours.forEach((n) => ramp(n.gain, 0))
       return
     }
     ramp(this.bus.gain, this.effects)
-    const { rpm, gear } = drivetrain(race.speed)
+    const { gear } = drivetrain(race.speed, this.model)
     if (gear !== this.previousGear) {
       this.shift = now
       this.previousGear = gear
     }
     const torque = gas && !brake && now - this.shift > 0.135
-    if (this.engineLoop)
-      ramp(this.engineLoop.playbackRate, 0.76 + rpm * 0.00011 + race.wheelspin * 0.16, 0.13)
-    ramp(this.engine.gain, race.stun ? 0 : (torque ? 0.81 : 0.39) * this.motor, 0.1)
-    ramp(this.exhaust.frequency, torque ? 475 : 285, 0.13)
+    const engine = motorSettings(this.model, race.speed, race.wheelspin, torque, race.stun)
+    if (this.engineLoop) ramp(this.engineLoop.playbackRate, engine.pitch, 0.134)
+    ramp(this.engine.gain, engine.level * this.motor, 0.09)
+    ramp(this.exhaust.frequency, engine.cutoff, 0.13)
+    ramp(this.echo.gain, this.motor ? enclosure(route.id, race.distance % length) : 0, 0.119)
+    const lanes = passBy(race, length)
+    this.neighbours.forEach(({ loop, pan, gain }, i) => {
+      const near = lanes[i]
+      ramp(gain, (near?.level ?? 0) * this.motor, 0.067)
+      if (near) {
+        if (pan) ramp(pan.pan, near.pan, 0.062)
+        ramp(loop.playbackRate, near.pitch, 0.103)
+      }
+    })
     ramp(this.wind.gain, race.speed * 0.00114)
     ramp(
       this.tires.gain,

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-    <title>Alpenrush – 3D-Rennen</title>
+    <title>Alpenrush 1.0 – 3D-Rennen</title>
     <!-- inline styles -->
   </head>
   <body class="grid loading">
@@ -16,6 +16,19 @@
         <kbd>G</kbd> <span>Garage</span>
       </button>
       <section id="picker" class="glass" aria-label="Streckenwahl"></section>
+      <button
+        id="cup"
+        class="glass"
+        aria-pressed="false"
+        aria-keyshortcuts="K"
+        title="Vier Strecken mit Gesamtwertung (K)"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 3h10v6a5 5 0 0 1-10 0zm0 2H3c0 5 1 7 5 7m9-7h4c0 5-1 7-5 7m-4 2v5m-4 1h8" />
+        </svg>
+        <span>4-Strecken-Cup</span><kbd>K</kbd>
+      </button>
+      <div id="nextGrid" class="glass" hidden></div>
       <div id="results" class="glass">
         <div><label>Position</label><strong id="place">12</strong><small> / 12</small></div>
         <div><label>Runde</label><strong id="lap">1</strong><small> / 3</small></div>
@@ -87,7 +100,7 @@
     </main>
     <section id="garage" aria-label="Fahrzeug auswählen" hidden>
       <div id="showcase">
-        <div id="garageLogo">ALPEN<em>RUSH</em></div>
+        <div id="garageLogo">ALPEN<em>RUSH</em> <span>1.0</span></div>
         <div id="modelName" aria-live="polite">
           <label><b id="modelNo"></b> <span id="modelType"></span></label>
           <h2></h2>
@@ -111,16 +124,44 @@
         <button id="takeCar">Zur Strecke <strong>→</strong></button>
       </div>
     </section>
-    <dialog>
+    <dialog aria-labelledby="heading">
       <label id="venue">Alpenrush</label>
-      <h1>Pause</h1>
-      <p></p>
+      <h1 id="heading">Pause</h1>
+      <section id="summary" hidden>
+        <div id="times">
+          <div>Gesamt<b></b></div>
+          <div>Beste Runde<b></b></div>
+        </div>
+        <div id="personal"></div>
+        <div id="splits"></div>
+        <p id="stats"></p>
+      </section>
+      <div id="previousTime" hidden></div>
+      <section id="classification" hidden>
+        <div id="podest"></div>
+        <details id="rankings">
+          <summary></summary>
+          <table>
+            <thead>
+              <tr>
+                <th>Pl.</th>
+                <th>Wagen</th>
+                <th id="roundColumn">Ziel</th>
+                <th id="totalColumn">Punkte</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </details>
+      </section>
       <button id="resume">Weiterfahren</button>
-      <button id="watch" hidden>Wiederholung ansehen</button>
+      <button id="continueCup" hidden></button>
       <button id="reset">Neustart · Streckenwahl</button>
+      <button id="watch" hidden>Wiederholung ansehen</button>
+      <button id="leaveCup" hidden>Cup verlassen</button>
       <section id="mixer">
         <label
-          >Nächstes Rennen
+          ><span id="levelLabel">Nächstes Rennen</span>
           <select id="difficulty">
             <option value="0">Einsteiger</option>
             <option value="1">Sport</option>
@@ -140,7 +181,7 @@
         <label>Effekte <input type="range" id="effects" min="0" max="100" /></label>
         <label>Musik <input type="range" id="music" min="0" max="100" /></label>
         <div id="radio">
-          <label for="station">Radio · 10 Titel</label>
+          <label for="station">Radio · 12 Titel</label>
           <label id="auto"><input type="checkbox" id="autoplay" />Passend zur Strecke</label>
           <select id="station" aria-label="Musikauswahl"></select>
           <div class="deck">
@@ -154,7 +195,8 @@
         Umschalt &nbsp; Nitro · Leertaste &nbsp; Drift<br />
         E &nbsp; Extra einsetzen · N &nbsp; Musik wechseln<br />
         V &nbsp; Wiederholung · P &nbsp; Pause<br />
-        WASD oder Pfeiltasten · C &nbsp; Kamera<br />R &nbsp; Neustart &nbsp; · &nbsp; M &nbsp; Ton
+        WASD oder Pfeiltasten · C &nbsp; Kamera<br />R &nbsp; Neustart &nbsp; · &nbsp; M &nbsp; Ton<br />
+        K &nbsp; Cup am Start wählen
       </footer>
     </dialog>
     <output id="onAir" hidden></output>

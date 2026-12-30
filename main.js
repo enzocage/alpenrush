@@ -4,7 +4,8 @@ import { createRace, step, rivalCount } from './simulation.js'
 import { fleet } from './field.js'
 import { frame, length, mapPoints, curvature, route, routes, selectRoute, bounds } from './track.js'
 import { scenery } from './scenery.js'
-import { GameAudio, drivetrain, remember, preference, playlist } from './audio.js'
+import { GameAudio, remember, preference, playlist } from './audio.js'
+import { drivetrain } from './acoustics.js'
 import { effects } from './effects.js'
 import { powers, items } from './items.js'
 import { vehicle } from './vehicles.js'
@@ -13,6 +14,9 @@ import { theater, replay } from './theater.js'
 import { cinematicView } from './replay.js'
 import { speedLens } from './speed.js'
 import { createGarage } from './garage.js'
+import { Cup, classify, format } from './competition.js'
+import { gridMode, showStandings } from './scoreboard.js'
+import { Controller, navigate } from './controller.js'
 
 const $ = (selector) => document.querySelector(selector)
 const race = createRace(wasm)
@@ -20,10 +24,13 @@ const dialog = $('dialog')
 const keys = new Set()
 const pads = new Map()
 const down = (...codes) => codes.some((code) => keys.has(code) || [...pads.values()].includes(code))
-const gas = () => down('KeyW', 'ArrowUp')
-const brake = () => down('KeyS', 'ArrowDown')
-const steering = () => down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft')
-const format = (t) => new Date(Math.round(t * 1000)).toISOString().slice(14, 23)
+const pad = new Controller()
+const gas = () => down('KeyW', 'ArrowUp') || pad.gas
+const brake = () => down('KeyS', 'ArrowDown') || pad.brake
+const steering = () => down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') || pad.steer
+const splits = []
+let cupEnabled = false,
+  cup
 
 let running = false,
   accumulator = 0,
@@ -52,6 +59,7 @@ function showSound() {
 }
 showSound()
 const radio = $('#station')
+$('label[for="station"]').textContent = 'Radio · ' + playlist.length + ' Titel'
 for (const [i, t] of playlist.entries())
   radio.add(new Option(t.title + ' · ' + t.genre + ' · ' + t.bpm + ' BPM', i))
 $('#autoplay').checked = audio.auto
@@ -114,58 +122,69 @@ function cameraView() {
   view = (view + 1) % 3
   dirty = true
 }
+function showDialog(rows) {
+  showStandings(race, selected, cup, rows, splits)
+  $('#watch').hidden = replay.duration < 0.45
+  dialog.showModal()
+  const primary = rows ? ($('#continueCup').hidden ? '#reset' : '#continueCup') : '#resume'
+  $(primary).focus({ preventScroll: true })
+  dialog.scrollTop = 0
+}
 function pause() {
   if (race.done || loading || garage.active) return
   keys.clear()
   pads.clear()
   if (dialog.open) dialog.close()
-  else {
-    $('h1').textContent = 'Pause'
-    $('dialog p').textContent = ''
-    $('#resume').hidden = false
-    $('#watch').hidden = replay.duration < 0.45
-    dialog.showModal()
-  }
+  else showDialog()
 }
-function reset() {
+function grid() {
+  pad.release()
   cinema.close(false)
   replay.reset()
   dialog.close()
   keys.clear()
   pads.clear()
+  clearTimeout(airTimer)
+  $('#onAir').hidden = true
+  splits.length = 0
   race.reset(difficulty, selected)
   running = false
   document.body.classList.add('grid')
+  gridMode(cupEnabled, cup)
   resize()
   accumulator = 0
   $('#help').hidden = false
 }
-function finish() {
-  const leaders = race.rivals.map((car) => car.finish).filter((t) => t > 0 && t < race.elapsed)
-  const gap = leaders.length
-    ? '+' + (race.elapsed - Math.min(...leaders)).toFixed(3).replace('.', ',') + ' s auf Platz 1'
-    : Math.max(0, Math.round(race.distance - Math.max(...race.rivals.map((c) => c.distance)))) +
-      ' m Vorsprung'
-  $('h1').textContent = 'Platz ' + race.place + ' / ' + (rivalCount + 1)
-  $('dialog p').textContent =
-    'Gesamt ' +
-    format(race.elapsed) +
-    ' · Beste Runde ' +
-    format(race.best) +
-    '\n' +
-    gap +
-    '\n' +
-    race.used +
-    ' Extras · ' +
-    race.blocks +
-    ' automatische Blocks · ' +
-    Math.round(race.driftTotal) +
-    ' m Drift'
-  $('#resume').hidden = true
-  $('#watch').hidden = false
-  dialog.showModal()
-  dialog.scrollTop = 0
+function exitCup() {
+  cup = undefined
+  cupEnabled = false
+  grid()
 }
+function reset() {
+  if (loading) return
+  if (cup?.complete) exitCup()
+  else if (!cup || !race.done) grid()
+}
+function toggleCup() {
+  if (running || cup || loading || garage.active || dialog.open) return
+  cupEnabled = !cupEnabled
+  gridMode(cupEnabled, cup)
+}
+function finish() {
+  keys.clear()
+  pads.clear()
+  const rows = classify(race, selected)
+  cup?.record(route.id, rows)
+  showDialog(rows)
+}
+function advanceCup() {
+  if (!cup || !race.done || cup.complete || loading) return
+  running = false
+  loadRoute(routes.findIndex((r) => r.id === cup.next))
+}
+$('#cup').onclick = toggleCup
+$('#continueCup').onclick = advanceCup
+$('#leaveCup').onclick = exitCup
 $('#camera').onclick = cameraView
 $('#pause').onclick = pause
 $('#resume').onclick = pause
@@ -180,7 +199,11 @@ window.addEventListener('keydown', (e) => {
     garage.key(e)
     if (e.code !== 'KeyW' || garage.active) return
   }
-  if (e.code === 'KeyG' && !e.repeat && !running && !dialog.open) {
+  if (e.code === 'KeyK' && !e.repeat) {
+    toggleCup()
+    return
+  }
+  if (e.code === 'KeyG' && !e.repeat && !running && !dialog.open && !cup) {
     openGarage?.()
     return
   }
@@ -209,6 +232,7 @@ window.addEventListener('keydown', (e) => {
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', () => {
+  pad.release()
   keys.clear()
   pads.clear()
   if (replay.active) {
@@ -342,6 +366,80 @@ function releaseWorld(scene) {
 }
 
 const garage = createGarage(renderer, software, releaseWorld)
+const keyHint = $('#help').innerHTML
+let gamepads = typeof navigator.getGamepads === 'function'
+function controller() {
+  if (!gamepads || document.hidden) return
+  let list
+  try {
+    list = navigator.getGamepads()
+  } catch {
+    // Some hosts turn off the Gamepad API in embedded pages.
+    gamepads = false
+    list = []
+  }
+  const last = pad.index
+  const lost = pad.read(list)
+  if (last !== pad.index) {
+    const active = pad.index !== undefined
+    $('#help').innerHTML = active
+      ? '<kbd>RT</kbd> Gas <kbd>LT</kbd> Bremse <kbd>A</kbd> Nitro <kbd>B</kbd> Drift <kbd>X</kbd> Extra'
+      : keyHint
+    $('#cup kbd').textContent = active ? 'X' : 'K'
+    $('#openGarage kbd').textContent = active ? 'B' : 'G'
+    $('#capsule kbd').textContent = active ? 'X' : 'E'
+  }
+  if (lost && running && !dialog.open) {
+    if (replay.active) {
+      if (!replay.paused) cinema.pause()
+    } else pause()
+    return
+  }
+  if (pad.index === undefined || loading) return
+  if (garage.active) {
+    for (const [k, code] of [
+      ['left', 'ArrowLeft'],
+      ['right', 'ArrowRight'],
+      ['up', 'ArrowUp'],
+      ['down', 'ArrowDown'],
+      ['ok', 'Enter'],
+      ['back', 'Escape'],
+    ]) {
+      if (!pad.tap(k)) continue
+      pad.release()
+      garage.key({ code, target: document.body, preventDefault() {} })
+      return
+    }
+    return
+  }
+  if (replay.active) {
+    if (pad.tap('view') || pad.tap('back')) cinema.close()
+    else if (pad.tap('camera')) $('#angle').click()
+    else if (pad.tap('item')) $('#rate').click()
+    else if (pad.tap('ok') || pad.tap('menu')) cinema.pause()
+    return
+  }
+  if (dialog.open) {
+    if (!race.done && (pad.tap('menu') || pad.tap('back'))) pause()
+    else if (pad.tap('view') && !$('#watch').hidden) cinema.open()
+    else if (pad.pressed.size) navigate(dialog, pad)
+    return
+  }
+  if (pad.tap('menu')) {
+    pause()
+    return
+  }
+  if (pad.tap('camera')) cameraView()
+  if (pad.gas && !audio.ctx) audio.start()
+  if (!running) {
+    const shift = Number(pad.tap('next')) - Number(pad.tap('previous'))
+    if (shift) loadRoute((routes.indexOf(route) + shift + routes.length) % routes.length)
+    if (pad.tap('back')) openGarage()
+    if (pad.tap('item')) toggleCup()
+  } else if (pad.tap('item')) useItem()
+  else if (pad.tap('view')) cinema.open()
+  else if (pad.tap('next')) audio.next()
+}
 
 async function start() {
   await document.fonts.load('italic 900 48px Exo')
@@ -367,12 +465,13 @@ async function start() {
     dirty = true
   }
   openGarage = () => {
-    if (running || dialog.open || garage.active) return
+    if (running || cup || dialog.open || garage.active) return
     keys.clear()
     pads.clear()
     garage.open(selected, (id) => {
       if (id !== selected) {
         selected = id
+        audio.car(selected)
         race.reset(difficulty, selected)
         if (scene && !loading) gridCars()
       }
@@ -381,6 +480,7 @@ async function start() {
   }
   $('#openGarage').onclick = openGarage
   loadRoute = async (index) => {
+    if (!routes[index] || (cup && routes[index].id !== cup.next)) return
     if (scene && (loading || running || routes[index] === route)) return
     loading = true
     document.body.classList.add('loading')
@@ -389,13 +489,13 @@ async function start() {
     audio.station(routes.indexOf(route))
     $('#loadingText').textContent = route.name + ' wird aufgebaut'
     if (scene) {
-      reset()
+      grid()
       sky.dispose()
       releaseWorld(scene)
     }
     showRoute()
     scene = new T.Scene()
-    sky = await scenery(scene, race.gate, renderer.capabilities.maxTextureSize)
+    sky = await scenery(scene, race, renderer.capabilities.maxTextureSize)
     gridCars()
     remember('route', route.id)
     dirty = true
@@ -550,7 +650,7 @@ async function start() {
       return
     }
     hud(race)
-    const { kmh, gear, rpm } = drivetrain(race.speed)
+    const { kmh, gear, rpm } = drivetrain(race.speed, selected)
     $('#gear').textContent = gear
     $('#speed').textContent = String(kmh).padStart(3, '0')
     bars.forEach((b, i) => {
@@ -566,6 +666,7 @@ async function start() {
   function animate(now) {
     const dt = Math.max(0, Math.min(0.15, (now - previous) / 1000))
     previous = now
+    controller()
     if (loading || garage.active) {
       if (audio.ctx) audio.update(race, false, false, true)
       requestAnimationFrame(animate)
@@ -583,6 +684,10 @@ async function start() {
     }
     if (!dialog.open && !running && gas()) {
       running = true
+      if (cupEnabled && !cup) {
+        cup = new Cup(routes, routes.indexOf(route))
+        gridMode(true, cup)
+      }
       onAir()
       document.body.classList.remove('grid')
       if (software) resize()
@@ -599,9 +704,10 @@ async function start() {
           steering(),
           curvature(race.distance),
           length,
-          down('ShiftLeft', 'ShiftRight'),
-          down('Space'),
+          down('ShiftLeft', 'ShiftRight') || pad.held('ok'),
+          down('Space') || pad.held('back'),
         )
+        if (race.lap > splits.length + 1 || race.done) splits.push(race.lastLap)
         replay.capture(race, gas(), brake(), steering())
         accumulator -= step
       }

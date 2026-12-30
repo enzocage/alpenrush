@@ -9,12 +9,17 @@
     "test:field": "node qa/championship.mjs",
     "test:assets": "node qa/forge.mjs",
     "test:play": "node qa/play.cjs",
-    "test:road": "node qa/clearance.cjs"
+    "test:road": "node qa/clearance.cjs",
+    "test:mix": "node qa/mix.cjs",
+    "test:finish": "node qa/finish.cjs",
+    "test:input": "node qa/input.cjs",
+    "test:replay": "node qa/replay.cjs"
   },
   "dependencies": {
     "@fontsource/barlow-condensed": "6.0.2",
     "@fontsource/exo-2": "6.0.2",
     "esbuild": "0.28.2",
     "three": "0.180.0"
-  }
+  },
+  "version": "1.0.0"
 }

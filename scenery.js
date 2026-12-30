@@ -90,7 +90,8 @@ function asphalt() {
   return tex
 }
 
-function road(scene, gate, shaded, weatherMap) {
+function road(scene, race, shaded, weatherMap) {
+  const { gate } = race
   const night = route.id === 'city',
     ice = route.id === 'polar',
     desert = route.id === 'desert'
@@ -211,12 +212,8 @@ function road(scene, gate, shaded, weatherMap) {
   for (let i = 0; i < 24; i++)
     for (let j = 0; j < 3; j++)
       mark(gate + j * 0.56, (i - 12) * 0.56, 0.56, 0.56, (i + j) % 2 ? 0x162234 : 0xffffff)
-  for (const [d, x] of [
-    [0, 0],
-    [9, -2.9],
-    [16, 2.9],
-    [23, -0.5],
-  ]) {
+  // Use the actual Blood starting positions, including staggered front rows.
+  for (const { distance: d, lane: x } of [race, ...race.rivals]) {
     mark(d + 2.6, x - 1.6, 3.2, 0.13, 0xeeeeeb)
     for (const side of [-1, 1]) {
       mark(d + 1.6, x + side * 1.6 - 0.064, 0.128, 1, 0xeeeeeb)
@@ -289,7 +286,7 @@ function signs(scene, gate) {
     }
 }
 
-export async function scenery(scene, gate, maxSize) {
+export async function scenery(scene, race, maxSize) {
   const image = { desert: windSrc, polar: frostSrc }[route.id]
   const [sky, weatherMap] = await Promise.all([
     atmosphere(scene, maxSize),
@@ -313,8 +310,8 @@ export async function scenery(scene, gate, maxSize) {
       route.id === 'city'
         ? metropolis(scene, sites)
         : wilderness(scene, route.id === 'polar', sites, land.shaded, weatherMap)
-  const mirror = road(scene, gate, land.shaded, weatherMap)
-  signs(scene, gate)
+  const mirror = road(scene, race, land.shaded, weatherMap)
+  signs(scene, race.gate)
   return {
     map: sky.map,
     update(camera, time, progress) {

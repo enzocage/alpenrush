@@ -1,4 +1,5 @@
 @import './garage.css';
+@import './scoreboard.css';
 @font-face {
   font-family: Exo;
   src: url(node_modules/@fontsource/exo-2/files/exo-2-latin-900-italic.woff2);

@@ -14,7 +14,7 @@ import portrait8 from './assets/cars/8.webp'
 import portrait9 from './assets/cars/9.webp'
 import portrait10 from './assets/cars/10.webp'
 import portrait11 from './assets/cars/11.webp'
-const portraits = [
+export const portraits = [
   portrait0,
   portrait1,
   portrait2,
