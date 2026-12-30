@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>Alpenrush – 3D-Rennen</title>
+    <!-- inline styles -->
+  </head>
+  <body class="grid loading">
+    <div id="loading" role="status">
+      <strong>ALPEN<em>RUSH</em></strong>
+      <label id="loadingText">Strecke wird aufgebaut</label>
+    </div>
+    <main>
+      <button id="openGarage" class="glass" title="Fahrzeug wechseln (G)">
+        <kbd>G</kbd> <span>Garage</span>
+      </button>
+      <section id="picker" class="glass" aria-label="Streckenwahl"></section>
+      <div id="results" class="glass">
+        <div><label>Position</label><strong id="place">12</strong><small> / 12</small></div>
+        <div><label>Runde</label><strong id="lap">1</strong><small> / 3</small></div>
+        <output id="gap"></output>
+      </div>
+      <section id="clock">
+        <div class="glass">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="14" r="8" />
+            <path d="M10 2h4M12 6V3m6 5 2-2m-8 8 3-4" />
+          </svg>
+          <span id="time">00:00.000</span>
+        </div>
+        <label>Bestzeit &nbsp; <span id="best">--:--.---</span></label>
+      </section>
+      <nav>
+        <button class="glass" id="camera" aria-label="Kamera wechseln" title="Kamera (C)">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 7h5l2-3h6l2 3h5v13H2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+        <button
+          class="glass"
+          id="sound"
+          aria-label="Ton ausschalten"
+          aria-pressed="true"
+          title="Ton (M)"
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
+            <path id="waves" d="M16 9q3 3 0 6m3-9q6 6 0 12" />
+          </svg>
+        </button>
+        <button class="glass" id="pause" aria-label="Pause" title="Pause (P)">
+          <svg viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4" /></svg>
+        </button>
+      </nav>
+      <svg id="map" viewBox="-238 -265 673 710" aria-label="Streckenkarte">
+        <path id="route" />
+        <path stroke="white" stroke-width="18" />
+        <circle id="ownDot" r="31" fill="#d9ff32" />
+      </svg>
+      <aside id="speedometer">
+        <div><span id="gear">1</span><strong id="speed">000</strong></div>
+        <div id="meter"></div>
+        <label>KM/H</label>
+        <div id="nitro" class="glass">
+          <span>NITRO</span>
+          <div><i></i></div>
+        </div>
+      </aside>
+      <button id="capsule" class="glass" hidden>
+        <svg viewBox="0 0 24 24"><path /></svg>
+        <span></span><kbd>E</kbd>
+      </button>
+      <div id="cue" hidden></div>
+      <div id="help" class="glass">
+        <kbd>W</kbd> Gas <kbd>A</kbd><kbd>D</kbd> Lenken <kbd>S</kbd> Bremse <kbd>⇧</kbd> Nitro
+        <kbd>␣</kbd> Drift
+      </div>
+      <div id="touch">
+        <button data-key="KeyA" aria-label="Links">❮</button
+        ><button data-key="KeyD" aria-label="Rechts">❯</button> <button data-key="KeyS">Bremse</button
+        ><button data-key="KeyW">Gas</button>
+        <button data-key="Space">Drift</button>
+        <button data-key="ShiftLeft">Nitro</button>
+      </div>
+    </main>
+    <section id="garage" aria-label="Fahrzeug auswählen" hidden>
+      <div id="showcase">
+        <div id="garageLogo">ALPEN<em>RUSH</em></div>
+        <div id="modelName" aria-live="polite">
+          <label><b id="modelNo"></b> <span id="modelType"></span></label>
+          <h2></h2>
+        </div>
+        <div id="turntable" aria-label="Auto durch Ziehen drehen">
+          <button id="turnLeft" aria-label="Ansicht nach links drehen">‹</button>
+          <button id="turnRight" aria-label="Ansicht nach rechts drehen">›</button>
+        </div>
+        <div id="specs">
+          <div><label>Spitze</label><b></b><small> km/h</small><i></i></div>
+          <div><label>Antritt</label><b></b><i></i></div>
+          <div><label>Kurvengrip</label><b></b><i></i></div>
+        </div>
+      </div>
+      <div id="collection">
+        <div id="garageHeader">
+          <h3>Wagen wählen</h3>
+          <span></span>
+        </div>
+        <div id="lineup" role="group" aria-label="Fahrzeuge"></div>
+        <button id="takeCar">Zur Strecke <strong>→</strong></button>
+      </div>
+    </section>
+    <dialog>
+      <label id="venue">Alpenrush</label>
+      <h1>Pause</h1>
+      <p></p>
+      <button id="resume">Weiterfahren</button>
+      <button id="watch" hidden>Wiederholung ansehen</button>
+      <button id="reset">Neustart · Streckenwahl</button>
+      <section id="mixer">
+        <label
+          >Nächstes Rennen
+          <select id="difficulty">
+            <option value="0">Einsteiger</option>
+            <option value="1">Sport</option>
+            <option value="2">Profi</option>
+          </select>
+        </label>
+        <label
+          >Grafik
+          <select id="quality">
+            <option value="auto">Automatisch</option>
+            <option value="low">Sparsam</option>
+            <option value="high">Hoch</option>
+          </select>
+        </label>
+        <label>Tempolinien <input type="range" id="motion" min="0" max="100" /></label>
+        <label>Motor <input type="range" id="motor" min="0" max="100" /></label>
+        <label>Effekte <input type="range" id="effects" min="0" max="100" /></label>
+        <label>Musik <input type="range" id="music" min="0" max="100" /></label>
+        <div id="radio">
+          <label for="station">Radio · 10 Titel</label>
+          <label id="auto"><input type="checkbox" id="autoplay" />Passend zur Strecke</label>
+          <select id="station" aria-label="Musikauswahl"></select>
+          <div class="deck">
+            <button id="prev" title="Vorheriger Titel">◀◀</button>
+            <button id="listen">Anhören</button>
+            <button id="skip" title="Nächster Titel (N)">▶▶</button>
+          </div>
+        </div>
+      </section>
+      <footer>
+        Umschalt &nbsp; Nitro · Leertaste &nbsp; Drift<br />
+        E &nbsp; Extra einsetzen · N &nbsp; Musik wechseln<br />
+        V &nbsp; Wiederholung · P &nbsp; Pause<br />
+        WASD oder Pfeiltasten · C &nbsp; Kamera<br />R &nbsp; Neustart &nbsp; · &nbsp; M &nbsp; Ton
+      </footer>
+    </dialog>
+    <output id="onAir" hidden></output>
+    <section id="replay" hidden aria-label="Wiederholung">
+      <div id="slate">
+        <strong>ALPEN<em>RUSH</em></strong>
+        <label id="location"></label>
+      </div>
+      <button id="back" class="glass">Zurück &nbsp; ×</button>
+      <div id="transport" class="glass">
+        <button id="playback" title="Abspielen oder Pause (Leertaste)" aria-label="Wiedergabe">Ⅱ</button>
+        <output id="playhead"></output>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step=".001"
+          id="scrub"
+          aria-label="Position in der Wiederholung"
+        />
+        <button id="rate" title="Zeitlupe (T)">1×</button>
+        <button id="angle" title="Kamera wechseln (C)">Regie</button>
+        <button id="record" hidden>Rennen aufnehmen</button>
+        <a id="download" hidden>Speichern</a>
+      </div>
+      <output id="videoStatus" role="status"></output>
+    </section>
+    <!-- inline game -->
+  </body>
+</html>

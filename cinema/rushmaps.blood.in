@@ -1,0 +1,37 @@
+/// Alpenrush material bake. Emit full-precision tangent-space normals for a
+/// periodic aeolian height field and dendrites grown on an ice surface.
+namespace bloodshot.rushmaps
+
+priv fn save(path:str, bytes:[u8]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd=std.sys.Fs.open(path,.Truncate)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd,bytes)?
+}
+
+priv fn bake() needs { std.sys.Fs,std.tasks.Tasks } fails { std.sys.IoError } {
+    let width=1024u32
+    let field=bloodshot.wind_ripples(width,width,bloodshot.WindRippleSpec {
+            seed:739u32, ripples:21.0, steps:237u32, sharpness:0.74, waviness:0.59
+    })
+    let relief=field.to_normal(5.65,.Repeat)
+    save("target/forge/wind.normal16",relief.to_normal16_bytes())?
+    save("target/forge/wind.coverage8",field.to_linear_rgba8())?
+    let frost=bloodshot.FrostMaps.bake(bloodshot.FrostOptions {
+        width, height:width, progress:0.814, seed:213371u64, seed_count:23u32
+        seed_mode:.Scattered, periodic:true, anisotropy:0.339, arm_length:0.282, normal_strength:4.7
+    })
+    save("target/forge/frost.normal16",frost.normal.to_normal16_bytes())?
+    save("target/forge/frost.coverage8",frost.coverage.to_linear_rgba8())?
+    save("target/forge/frost.rough8",frost.roughness.to_linear_rgba8())?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs,std.sys.SystemStdio,std.tasks.PoolTasks } {
+        try {
+            bake()?
+            0u8
+        } catch {
+            std.sys.IoError {kind,path} => { std.sys.Stdio.eprintln("rushmaps: $path: $kind"); 1u8 }
+        }
+    }
+}

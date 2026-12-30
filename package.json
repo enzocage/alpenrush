@@ -1,0 +1,20 @@
+{
+  "name": "alpenrush",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "physics": "blood build --target wasm32 --emit cdylib -o race.wasm",
+    "build": "node build.js",
+    "test": "node --test race.test.js",
+    "test:field": "node qa/championship.mjs",
+    "test:assets": "node qa/forge.mjs",
+    "test:play": "node qa/play.cjs",
+    "test:road": "node qa/clearance.cjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "6.0.2",
+    "@fontsource/exo-2": "6.0.2",
+    "esbuild": "0.28.2",
+    "three": "0.180.0"
+  }
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "alpenrush"
+    version: "0.11.0"
+    ffi: Ffi { symbols: ["grid", "tick", "activate"] }
+}

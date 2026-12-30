@@ -1,0 +1,503 @@
+/// Alpenrush prop workbench. Lathed hubs, swept impellers, armoured sockets
+/// and a tracked parabolic receiver. Export exact assembled models via --export-glb.
+namespace bloodshot.rushforge
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x,y,z) }
+priv fn p(r: f32, y: f32) -> bloodshot.Profile3D { bloodshot.profile3d(r,y) }
+priv fn at(x: f32, y: f32, z: f32) -> bloodshot.Transform3D { bloodshot.Transform3D.at(v(x,y,z)) }
+priv fn polar(r: f32, a: f32, y: f32) -> bloodshot.V3 {
+    v(r*std.f32.cos(a),y,r*std.f32.sin(a))
+}
+priv fn pin(r: f32, a: f32, y: f32) -> bloodshot.Transform3D {
+    bloodshot.Transform3D.at(polar(r,a,y)).yaw(-a)
+}
+priv fn rail(r: f32, a: f32, y: f32, w: f32, d: f32) -> bloodshot.Sweep3D {
+    bloodshot.section3d(polar(r,a,y),w,d)
+}
+priv fn rod(mut m: bloodshot.Mesh3D, a: bloodshot.V3, b: bloodshot.V3, radius: f32, sides: u64) {
+    m.push_tube(a,b,bloodshot.TubeOptions { r0:radius, r1:radius, segments:sides, cap:true })
+}
+
+@derive(Copy)
+pub struct Recipe {
+    priv part: i64
+    priv detail: u64
+    priv twist: f32
+    priv power: f32
+    priv angle: f32
+}
+
+priv fn recipe(mut params:bloodshot.FilmParams) -> Recipe fails { bloodshot.Error } {
+    let part=params.integer(bloodshot.IntParam {
+        name:"part",domain:.Geo,initial:0,min:0,max:10
+        help:"0 shield, 1 pulse, 2 rocket, 3 fan, 4 telescope, 5 manta, 6 humpback, 7 jellyfish, 8 hoist, 9 sundial, 10 yucca"
+    })?
+    let detail=params.integer(bloodshot.IntParam {
+        name:"detail",domain:.Geo,initial:1,min:0,max:2
+        help:"0 for distant props, 1 for WebGL, 2 for macro shots"
+    })?
+    let twist=params.float(bloodshot.FloatParam {
+        name:"twist",domain:.Geo,initial:1.0,min:0.4,max:1.6
+        help:"Swept blade curvature"
+    })?
+    let power=params.float(bloodshot.FloatParam {
+        name:"light",domain:.Look,initial:2.9,min:0.1,max:11.0
+        help:"Emission strength of the inserts"
+    })?
+    let angle=params.float(bloodshot.FloatParam {
+        name:"angle",domain:.Camera,initial:0.4,min:-2.2,max:2.2
+        help:"Horizontal inspection angle in radians"
+    })?
+    Recipe { part,detail:detail.to_u64(),twist:twist.to_f32(),power:power.to_f32(),angle:angle.to_f32() }
+}
+
+priv struct Kit {
+    coat: bloodshot.Mesh3D = bloodshot.Mesh3D {}
+    rim: bloodshot.Mesh3D = bloodshot.Mesh3D {}
+    inlay: bloodshot.Mesh3D = bloodshot.Mesh3D {}
+    lamps: bloodshot.Mesh3D = bloodshot.Mesh3D {}
+}
+
+priv fn cartridge(mut kit:Kit, s:Recipe) {
+    let n=24u64+24u64*s.detail
+    let small=4u64+s.detail*2u64
+    kit.coat=bloodshot.Mesh3D.lathe([
+        p(0.0,-0.165),p(0.55,-0.165),p(0.707,-0.128),p(0.748,-0.076)
+        p(0.758,0.042),p(0.711,0.138),p(0.689,0.162),p(0.65,0.169)
+        p(0.61,0.132),p(0.0,0.132)
+    ],n)
+    kit.rim.push_mesh(bloodshot.Mesh3D.ring(0.61,0.658,0.036,0.007,n),at(0.0,0.15,0.0))
+    kit.inlay.push_mesh(bloodshot.Mesh3D.ring(0.706,0.782,0.061,0.009,n),at(0.0,0.028,0.0))
+    kit.lamps.push_mesh(bloodshot.Mesh3D.ring(0.656,0.697,0.031,0.005,n),at(0.0,0.17,0.0))
+    kit.lamps.push_mesh(bloodshot.Mesh3D.ring(0.741,0.762,0.049,0.003,n),at(0.0,-0.052,0.0))
+    for j in 0..24 {
+        let a=std.f32.TAU*j.to_f32()/24.0
+        kit.rim.push_box_xform(v(0.049,0.045,0.021),pin(0.719,a,0.116),1.0)
+    }
+    if s.part == 0 {
+        // Six keyed, chamfered pieces with recessed light windows and bolts.
+        for j in 0..6 {
+            let a=std.f32.TAU*j.to_f32()/6.0
+            let radius=0.855
+            let t=pin(radius,a,0.0)
+            kit.coat.push_beveled_box(v(0.268,0.278,0.785),0.053,1u64+s.detail,t)
+            kit.inlay.push_beveled_box(v(0.193,0.051,0.674),0.024,1,t.compose(at(0.011,0.139,0.0)))
+            kit.lamps.push_beveled_box(v(0.072,0.018,0.491),0.008,1,t.compose(at(0.015,0.169,0.0)))
+            for q in [-1.0f32,1.0f32] {
+                rod(mut kit.rim,t.point(v(0.011,0.162,q*0.302)),t.point(v(0.011,0.185,q*0.302)),0.028,6)
+            }
+        }
+    } else if s.part==1 {
+        // Eight antenna coils, doubled so the central symbol remains still.
+        for j in 0..8 {
+            let a=std.f32.TAU*j.to_f32()/8.0
+            let b=a+0.12*s.twist
+            kit.rim.sweep([
+                rail(0.707,a,-0.046,0.047,0.059),rail(0.821,b,-0.119,0.054,0.063)
+                rail(0.966,b+0.18,-0.049,0.094,0.072),rail(0.979,b+0.391,0.049,0.062,0.05)
+                rail(0.868,b+0.51,0.11,0.036,0.033),rail(0.712,b+0.53,0.075,0.047,0.047)
+            ],v(0.0,1.0,0.0),small,2u64+s.detail)
+            kit.lamps.sweep([
+                rail(0.804,b,-0.033,0.041,0.04),rail(0.958,b+0.15,0.064,0.049,0.046)
+                rail(0.957,b+0.335,0.136,0.046,0.034),rail(0.836,b+0.46,0.15,0.027,0.024)
+            ],v(0.0,1.0,0.0),small,2u64+s.detail)
+            kit.inlay.push_beveled_box(v(0.145,0.245,0.179),0.034,1,pin(0.781,a,0.0))
+        }
+    } else {
+        // Three staggered, tapering fins and their second-stage vanes.
+        for j in 0..3 {
+            let a=std.f32.TAU*j.to_f32()/3.0
+            let b=0.93*s.twist
+            kit.inlay.sweep([
+                rail(0.718,a-0.27,0.0,0.039,0.076),rail(0.835,a,0.0,0.121,0.151)
+                rail(0.922,a+b*0.45,0.0,0.118,0.133),rail(1.029,a+b,0.0,0.085,0.068)
+                rail(1.14,a+b*1.41,-0.02,0.009,0.012)
+            ],v(0.0,1.0,0.0),small+2u64,3u64+s.detail*2u64)
+            kit.lamps.sweep([
+                rail(0.767,a-0.22,0.105,0.02,0.02),rail(0.869,a,0.135,0.032,0.06)
+                rail(0.967,a+b*0.4,0.128,0.033,0.047),rail(1.064,a+b,0.087,0.025,0.028)
+                rail(1.14,a+b*1.41,-0.013,0.006,0.006)
+            ],v(0.0,1.0,0.0),small,3u64+s.detail)
+            kit.rim.sweep([
+                rail(0.749,a+b*0.71,-0.02,0.042,0.094),rail(0.864,a+b*1.12,-0.039,0.05,0.053)
+                rail(0.949,a+b*1.47,-0.077,0.013,0.016)
+            ],v(0.0,1.0,0.0),small,2u64+s.detail)
+        }
+    }
+}
+
+priv fn turbine(mut kit:Kit,s:Recipe) {
+    let n=24u64+16u64*s.detail
+    kit.coat=bloodshot.Mesh3D.lathe([
+        p(0.72,-0.395),p(0.89,-0.395),p(0.99,-0.165),p(1.0,0.131)
+        p(0.982,0.247),p(0.947,0.266),p(0.886,0.244),p(0.846,0.181),p(0.814,-0.21),p(0.72,-0.395)
+    ],n)
+    kit.inlay=bloodshot.Mesh3D.lathe([
+        p(0.0,0.392),p(0.065,0.357),p(0.162,0.228),p(0.209,0.095)
+        p(0.225,0.018),p(0.21,-0.245),p(0.0,-0.245)
+    ],n)
+    kit.lamps.push_mesh(bloodshot.Mesh3D.ring(0.905,0.962,0.031,0.006,n),at(0.0,0.252,0.0))
+    kit.lamps.push_mesh(bloodshot.Mesh3D.ring(0.188,0.21,0.028,0.004,n),at(0.0,0.11,0.0))
+    for j in 0..14 {
+        let a=std.f32.TAU*j.to_f32()/14.0
+        let b=s.twist*0.44
+        kit.rim.sweep([
+            rail(0.194,a,-0.076,0.094,0.02),rail(0.357,a-b*0.43,-0.018,0.17,0.025)
+            rail(0.588,a-b*0.65,0.039,0.227,0.031),rail(0.804,a-b,0.052,0.219,0.021)
+        ],v(0.0,0.71,0.71),6u64+s.detail*2u64,2u64+s.detail)
+        kit.inlay.push_box_xform(v(0.046,0.186,0.065),pin(0.999,a,0.035),1.0)
+    }
+}
+
+priv fn receiver(mut kit:Kit,s:Recipe) {
+    let n=24u64+24u64*s.detail
+    kit.coat=bloodshot.Mesh3D.lathe([
+        p(0.0,-0.19),p(0.144,-0.19),p(0.166,-0.106),p(0.17,-0.018),p(0.326,0.018)
+        p(0.476,0.073),p(0.624,0.146),p(0.807,0.254),p(0.928,0.344),p(1.0,0.412)
+        p(1.0,0.437),p(0.934,0.399),p(0.786,0.288),p(0.604,0.18)
+        p(0.412,0.098),p(0.206,0.042),p(0.0,0.02)
+    ],n)
+    kit.inlay.push_mesh(bloodshot.Mesh3D.ring(0.975,1.021,0.052,0.009,n),at(0.0,0.414,0.0))
+    kit.lamps.push_mesh(bloodshot.Mesh3D.ring(0.973,1.008,0.023,0.003,n),at(0.0,0.449,0.0))
+    kit.rim.push_mesh(bloodshot.Mesh3D.ring(0.15,0.17,0.212,0.018,n),at(0.0,-0.105,0.0))
+    rod(mut kit.inlay,v(0.0,0.518,0.0),v(0.0,0.692,0.0),0.079,16)
+    rod(mut kit.lamps,v(0.0,0.693,0.0),v(0.0,0.75,0.0),0.036,12)
+    for j in 0..12 {
+        let a=std.f32.TAU*j.to_f32()/12.0
+        kit.rim.sweep([
+            rail(0.106,a,-0.126,0.049,0.023),rail(0.397,a,-0.044,0.04,0.022)
+            rail(0.622,a,0.075,0.045,0.018),rail(0.79,a,0.191,0.041,0.017)
+            rail(0.991,a,0.397,0.021,0.014)
+        ],v(0.0,1.0,0.0),4,2u64+s.detail)
+        if j%3==0 {
+            rod(mut kit.rim,polar(0.971,a,0.437),v(0.0,0.628,0.0),0.012,7)
+            rod(mut kit.inlay,polar(0.91,a,0.444),polar(0.998,a,0.422),0.028,8)
+        }
+    }
+}
+
+priv fn node(x:f32,y:f32,z:f32,w:f32,h:f32) -> bloodshot.Sweep3D {
+    bloodshot.section3d(v(x,y,z),w,h)
+}
+priv fn oval(mut m:bloodshot.Mesh3D,x:f32,y:f32,z:f32,w:f32,h:f32,d:f32) {
+    m.push_mesh(bloodshot.Mesh3D.sphere(1.0,0),at(x,y,z).scaled(w,h,d))
+}
+
+// The longitudinal axis is +Z. The two cephalic fins bracket the mouth.
+// Wings are swept along X so the spine can remain still when they flex.
+priv fn manta(mut k:Kit,s:Recipe) {
+    let n=8u64+4u64*s.detail
+    let steps=2u64+s.detail
+    let wide=v(1.0,0.0,0.0)
+    k.coat.sweep([
+        node(0.0,0.0,-0.41,0.027,0.04),node(0.0,0.014,-0.184,0.177,0.097)
+        node(0.0,0.012,0.095,0.298,0.147),node(0.0,0.015,0.252,0.312,0.13)
+        node(0.0,0.023,0.438,0.213,0.069),node(0.0,0.019,0.482,0.163,0.044)
+    ],wide,n+4u64,steps)
+    k.rim.sweep([
+        node(0.0,-0.023,-0.38,0.029,0.022),node(0.0,-0.064,-0.157,0.131,0.028)
+        node(0.0,-0.097,0.134,0.214,0.048),node(0.0,-0.071,0.297,0.231,0.044)
+        node(0.0,-0.019,0.477,0.171,0.024)
+    ],wide,n,steps)
+    k.coat.sweep([
+        node(0.0,0.0,-0.31,0.06,0.048),node(0.0,-0.008,-0.506,0.025,0.021)
+        node(0.023,-0.051,-0.793,0.014,0.014),node(0.103,-0.047,-1.192,0.004,0.004)
+    ],wide,7,steps)
+    for sign in [-1.0f32,1.0f32] {
+        let span=s.twist*sign
+        k.coat.sweep([
+            node(sign*0.114,-0.01,0.072,0.356,0.074)
+            node(span*0.332,0.013,0.095,0.263,0.066)
+            node(span*0.632,0.025,0.056,0.146,0.049)
+            node(span*0.86,0.092,-0.015,0.07,0.037)
+            node(span*1.05,0.188,-0.112,0.012,0.013)
+        ],v(0.0,0.0,1.0),n+4u64,steps+1u64)
+        k.inlay.sweep([
+            node(sign*0.171,-0.006,0.391,0.027,0.018)
+            node(span*0.328,0.012,0.349,0.032,0.025)
+            node(span*0.636,0.027,0.193,0.028,0.023)
+            node(span*0.859,0.091,0.052,0.023,0.021)
+            node(span*1.031,0.18,-0.095,0.012,0.009)
+        ],v(0.0,0.0,1.0),7,steps+1u64)
+        k.rim.sweep([
+            node(sign*0.229,0.006,0.336,0.047,0.046)
+            node(sign*0.211,0.035,0.452,0.054,0.036)
+            node(sign*0.216,0.061,0.529,0.044,0.029)
+            node(sign*0.267,0.113,0.601,0.015,0.016)
+        ],wide,n,steps)
+        oval(mut k.lamps,sign*0.248,0.053,0.367,0.025,0.026,0.024)
+        for i in 0..5 {
+            let f=i.to_f32()/5.0
+            oval(mut k.lamps,span*(0.288+0.539*f),-0.045+0.076*f*f,0.224-0.173*f,0.019,0.014,0.028)
+        }
+    }
+}
+
+priv fn whale(mut k:Kit,s:Recipe) {
+    let n=10u64+6u64*s.detail
+    let h=2u64+s.detail
+    let wide=v(1.0,0.0,0.0)
+    let along=v(0.0,0.0,1.0)
+    k.coat.sweep([
+        node(0.0,-0.029,-0.913,0.04,0.029),node(0.0,-0.062,-0.737,0.051,0.062)
+        node(0.0,-0.016,-0.47,0.086,0.111),node(0.0,-0.014,-0.119,0.133,0.173)
+        node(0.0,0.004,0.274,0.181,0.205),node(0.0,0.014,0.522,0.197,0.18)
+        node(0.0,0.016,0.761,0.169,0.12),node(0.0,-0.017,0.959,0.068,0.047)
+        node(0.0,-0.026,0.986,0.02,0.027)
+    ],wide,n+4u64,h+1u64)
+    k.rim.sweep([
+        node(0.0,-0.102,-0.415,0.019,0.029),node(0.0,-0.124,-0.125,0.089,0.073)
+        node(0.0,-0.131,0.28,0.142,0.094),node(0.0,-0.131,0.582,0.163,0.069)
+        node(0.0,-0.072,0.854,0.127,0.052),node(0.0,-0.043,0.966,0.041,0.02)
+    ],wide,n,h+1u64)
+    k.coat.sweep([
+        node(0.0,0.134,-0.165,0.123,0.051),node(0.0,0.189,-0.199,0.068,0.028)
+        node(0.0,0.255,-0.247,0.037,0.014),node(0.0,0.274,-0.285,0.011,0.005)
+    ],along,n,h)
+    for sign in [-1.0f32,1.0f32] {
+        k.coat.sweep([
+            node(sign*0.014,-0.037,-0.876,0.091,0.032)
+            node(sign*0.134,-0.041,-0.906,0.131,0.038)
+            node(sign*0.303,-0.023,-0.972,0.086,0.023)
+            node(sign*0.401,0.013,-1.056,0.014,0.011)
+        ],along,n,h)
+        k.rim.sweep([
+            node(sign*0.122,-0.092,0.456,0.083,0.056)
+            node(sign*0.266,-0.094,0.302,0.131,0.038)
+            node(sign*0.439,-0.122,0.053,0.104,0.031)
+            node(sign*0.544,-0.158,-0.121,0.054,0.023)
+            node(sign*0.586,-0.182,-0.264,0.009,0.007)
+        ],along,n,h+1u64)
+        oval(mut k.lamps,sign*0.184,0.004,0.603,0.014,0.012,0.019)
+        for i in 0..6 {
+            let x=(0.011+0.021*i.to_f32())*sign
+            k.inlay.sweep([
+                node(x*0.33,-0.17,-0.026,0.004,0.005)
+                node(x,-0.225+2.32*x*x,0.299,0.004,0.005)
+                node(x,-0.197+1.229*x*x,0.58,0.004,0.005)
+                node(x*0.751,-0.124+1.57*x*x,0.85,0.004,0.005)
+            ],wide,4,h)
+        }
+    }
+}
+
+priv fn jelly(mut k:Kit,s:Recipe) {
+    let n=16u64+s.detail*12u64
+    k.coat=bloodshot.Mesh3D.lathe([
+        p(0.0,0.598),p(0.134,0.587),p(0.301,0.536),p(0.445,0.422),p(0.526,0.279)
+        p(0.537,0.174),p(0.528,0.131),p(0.493,0.106),p(0.433,0.142)
+        p(0.312,0.22),p(0.173,0.247),p(0.0,0.265)
+    ],n)
+    k.lamps.push_mesh(bloodshot.Mesh3D.ring(0.488,0.539,0.039,0.009,n),at(0.0,0.137,0.0))
+    k.rim.push_mesh(bloodshot.Mesh3D.ring(0.255,0.281,0.134,0.009,n),at(0.0,0.167,0.0))
+    for j in 0..10 {
+        let a=std.f32.TAU*j.to_f32()/10.0
+        let len=0.836+0.131*std.f32.sin(6.51*a)
+        k.inlay.sweep([
+            rail(0.084,a,0.598,0.013,0.015),rail(0.318,a,0.531,0.021,0.016)
+            rail(0.479,a,0.372,0.019,0.013),rail(0.542,a,0.178,0.02,0.015)
+        ],v(0.0,1.0,0.0),5,2u64+s.detail)
+        k.lamps.sweep([
+            rail(0.402,a,0.163,0.04,0.036),rail(0.455,a+0.06,0.028,0.034,0.024)
+            rail(0.373,a+0.25,-0.219,0.02,0.018),rail(0.351,a+0.45,-0.434,0.014,0.015)
+            rail(0.397,a+0.741,-len,0.005,0.006)
+        ],v(1.0,0.0,0.0),5,2u64+s.detail)
+        if j%2==0 {
+            k.rim.sweep([
+                rail(0.17,a,0.236,0.081,0.061),rail(0.15,a+0.38,0.067,0.071,0.063)
+                rail(0.211,a+0.35,-0.096,0.065,0.045),rail(0.082,a+0.31,-0.298,0.06,0.041)
+                rail(0.124,a+0.437,-0.575,0.011,0.009)
+            ],v(1.0,0.0,0.0),7,3)
+        }
+    }
+}
+
+// A cast spoked sheave. The outer groove accepts a steel hoist cable.
+priv fn hoist(mut k:Kit,s:Recipe) {
+    let n=24u64+24u64*s.detail
+    k.coat=bloodshot.Mesh3D.lathe([
+        p(0.797,-0.113),p(0.947,-0.116),p(1.0,-0.094),p(1.0,-0.051)
+        p(0.937,-0.019),p(0.937,0.019),p(1.0,0.051),p(1.0,0.094)
+        p(0.947,0.116),p(0.797,0.113),p(0.797,-0.113)
+    ],n)
+    k.rim=bloodshot.Mesh3D.lathe([
+        p(0.044,-0.236),p(0.128,-0.237),p(0.134,-0.128),p(0.23,-0.111)
+        p(0.236,0.115),p(0.15,0.137),p(0.113,0.233),p(0.044,0.233),p(0.044,-0.236)
+    ],n)
+    for sign in [-1.0f32,1.0f32] {
+        k.inlay.push_mesh(bloodshot.Mesh3D.ring(0.815,0.869,0.029,0.006,n),at(0.0,sign*0.111,0.0))
+        k.lamps.push_mesh(bloodshot.Mesh3D.ring(0.155,0.19,0.022,0.003,n),at(0.0,sign*0.133,0.0))
+    }
+    for i in 0..10 {
+        let a=i.to_f32()*std.f32.TAU/10.0
+        k.inlay.sweep([
+            rail(0.129,a,0.0,0.067,0.079),rail(0.341,a,0.0,0.052,0.071)
+            rail(0.621,a+0.11*s.twist,0.0,0.038,0.059),rail(0.849,a+0.15*s.twist,0.0,0.061,0.075)
+        ],v(0.0,1.0,0.0),5u64+3u64*s.detail,2u64+s.detail)
+        k.rim.push_box_xform(v(0.118,0.233,0.087),pin(0.828,a+0.15*s.twist,0.0),1.0)
+        if s.detail>0 {
+            rod(mut k.coat,polar(0.204,a,-0.145),polar(0.204,a,0.145),0.015,6)
+            rod(mut k.rim,polar(0.893,a,-0.136),polar(0.893,a,0.136),0.022,6)
+        }
+    }
+}
+
+// Copper sun and two distinct courses of chased bronze rays.
+priv fn sundial(mut k:Kit,s:Recipe) {
+    let n=32u64+16u64*s.detail
+    k.coat=bloodshot.Mesh3D.lathe([
+        p(0.0,-0.087),p(0.582,-0.087),p(0.687,-0.065),p(0.715,0.0)
+        p(0.682,0.085),p(0.425,0.089),p(0.331,0.145),p(0.0,0.17)
+    ],n)
+    k.lamps=bloodshot.Mesh3D.lathe([
+        p(0.0,0.164),p(0.258,0.151),p(0.236,0.205),p(0.211,0.21),p(0.0,0.26)
+    ],n)
+    k.rim.push_mesh(bloodshot.Mesh3D.ring(0.305,0.352,0.059,0.011,n),at(0.0,0.141,0.0))
+    k.inlay.push_mesh(bloodshot.Mesh3D.ring(0.62,0.684,0.071,0.014,n),at(0.0,0.067,0.0))
+    for i in 0..16 {
+        let a=i.to_f32()*std.f32.TAU/16.0
+        let off=s.twist*0.096
+        k.inlay.sweep([
+            rail(0.62,a,0.0,0.039,0.066),rail(0.764,a,0.0,0.09,0.064)
+            rail(0.967,a+off,0.0,0.058,0.039),rail(1.082,a+off,0.0,0.003,0.004)
+        ],v(0.0,1.0,0.0),4u64+2u64*s.detail,2u64+s.detail)
+        k.rim.sweep([
+            rail(0.364,a+0.196,0.074,0.016,0.059),rail(0.495,a+0.196,0.107,0.071,0.063)
+            rail(0.618,a+0.196,0.088,0.023,0.061)
+        ],v(0.0,1.0,0.0),4u64+2u64*s.detail,2u64+s.detail)
+        if s.detail>0 {
+            rod(mut k.lamps,polar(0.47,a,0.084),polar(0.47,a,0.131),0.021,6)
+            k.coat.push_box_xform(v(0.212,0.08,0.06),pin(0.76,a+0.196,0.0),1.0)
+        }
+    }
+}
+
+// Staggered rosettes with heavy lower leaves and branched flower stems.
+priv fn yucca(mut k:Kit,s:Recipe) {
+    let n=13u64+10u64*s.detail
+    for i in 0..n {
+        let t=i.to_f32()/n.to_f32()
+        let a=i.to_f32()*2.39996323
+        let r=0.916-t*0.708
+        let h=t*0.846
+        k.coat.sweep([
+            rail(0.0,a,0.011,0.054,0.043),rail(r*0.29,a,0.086+h*0.37,0.099,0.037)
+            rail(r*0.67,a+0.044*s.twist,0.235+h*0.65,0.085,0.029)
+            rail(r*0.88,a+0.079*s.twist,0.25+h*0.84,0.053,0.017)
+            rail(r,a+0.117*s.twist,0.207+h,0.002,0.002)
+        ],v(-std.f32.sin(a),0.0,std.f32.cos(a)),4u64+2u64*s.detail,2u64+s.detail)
+    }
+    for i in 0..3 {
+        let a=i.to_f32()*2.094
+        let h=1.316-i.to_f32()*0.13
+        rod(mut k.rim,v(0.0,0.09,0.0),polar(0.192,a,h),0.018,6)
+        for j in 0..6 {
+            let b=j.to_f32()*2.4
+            let y=h-0.276+j.to_f32()*0.056
+            let pos=polar(0.17,a,y)
+            let tip=pos.add(polar(0.124,b,0.075))
+            rod(mut k.rim,pos,tip,0.009,5)
+            let petals=4u64+3u64*s.detail
+            k.inlay.push_mesh(bloodshot.Mesh3D.lathe([p(0.0,-0.072),p(0.044,-0.023),p(0.049,0.016),p(0.025,0.061)],petals),bloodshot.Transform3D.at(tip))
+            k.lamps.push_mesh(bloodshot.Mesh3D.lathe([p(0.028,0.055),p(0.024,0.071),p(0.0,0.086)],petals),bloodshot.Transform3D.at(tip))
+        }
+    }
+}
+
+@derive(Copy)
+pub struct Workbench {
+    priv spec: Recipe
+    priv coat: bloodshot.MeshId
+    priv rim: bloodshot.MeshId
+    priv inlay: bloodshot.MeshId
+    priv lamps: bloodshot.MeshId
+}
+
+priv fn light(part:i64) -> bloodshot.V3 {
+    if part==0 { return v(0.016,0.576,1.0) }
+    if part==1 { return v(0.724,0.092,1.0) }
+    if part==2 { return v(1.0,0.422,0.017) }
+    if part==5 { return v(0.042,0.854,0.978) }
+    if part==6 { return v(0.165,0.351,0.473) }
+    if part==7 { return v(0.967,0.125,0.746) }
+    if part==8 { return v(0.955,0.133,0.019) }
+    if part==9 { return v(1.0,0.474,0.05) }
+    if part==10 { return v(1.0,0.203,0.036) }
+    if part==3 { return v(0.011,0.841,0.898) }
+    v(1.0,0.043,0.006)
+}
+priv fn populate(r:Workbench,mut scene:bloodshot.Scene3D,t:f32) {
+    let a=r.spec.angle + t*std.f32.TAU
+    let mid=if r.spec.part==10 {0.63f32} else {0.0f32}
+    let eye=v(4.0*std.f32.sin(a),mid+1.34,4.0*std.f32.cos(a))
+    let origin=v(0.0,mid,0.0)
+    let lens=bloodshot.Camera3D.photograph(eye,origin,eye.length(),0.024,0.039,9.0)
+    scene.begin_shutter(lens,lens,bloodshot.Trace3D {
+        environment:v(0.243,0.312,0.496),zenith:v(1.62,1.77,1.89)
+        sample_key:.Some(404u64),spp:6u32,bounces:3u32,denoise_passes:2u32
+    })
+    let pose=if r.spec.part<5 || r.spec.part==8 || r.spec.part==9 { at(0.0,0.0,0.0).pitch(std.f32.PI*0.5) } else { at(0.0,0.0,0.0) }
+    let tint=light(r.spec.part)
+    let enamel=if r.spec.part==7 {v(0.277,0.065,0.641)} else if r.spec.part==4 {v(0.699,0.784,0.88)} else {v(0.025,0.041,0.072)}
+    if r.spec.part==9 { enamel=v(0.453,0.137,0.022) }
+    if r.spec.part==10 { enamel=v(0.067,0.339,0.135) }
+    scene.instance(r.coat,pose,bloodshot.Material3D {
+        albedo:enamel,metallic:if r.spec.part==10 {0.0} else {0.45},roughness:0.26,clearcoat:if r.spec.part==10 {0.02} else {0.73},coat_roughness:0.176
+    })
+    scene.instance(r.rim,pose,bloodshot.Material3D {
+        albedo:if r.spec.part==10 { v(0.319,0.498,0.076) } else if r.spec.part==9 {v(0.038,0.385,0.317)} else if r.spec.part>=5 { v(0.739,0.918,0.975) } else {v(0.386,0.484,0.638)},metallic:if r.spec.part>=5 { 0.036 } else {0.83},roughness:0.28
+    })
+    scene.instance(r.inlay,pose,bloodshot.Material3D {
+        albedo:tint.mul(0.54),metallic:0.46,roughness:0.237,clearcoat:0.6
+    })
+    scene.instance(r.lamps,pose,bloodshot.Material3D {
+        albedo:v(0.0,0.0,0.0),emission:tint.mul(r.spec.power),roughness:0.249
+    })
+}
+
+impl bloodshot.Painter for Workbench {
+    fn draw(r:Workbench,sample:bloodshot.Sample,mut stage:bloodshot.Stage,mut view:ui.View<bloodshot.PreviewMsg>) {
+        view.stack("Parts",ui.Box {w:ui.Sizing.Fill,h:ui.Sizing.Fill}) { mut _root => () }
+        populate(r,mut stage.scene3d,bloodshot.secs(sample.t_ns))
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+            bloom_threshold:1.22,bloom_intensity:0.061,bloom_radius_px:8.0,vignette:0.24
+        })
+    }
+}
+
+priv fn film(s:Recipe) -> bloodshot.Scene<Workbench> fails { bloodshot.Error } {
+    let kit=Kit {}
+    if s.part < 3 { cartridge(mut kit,s) } else if s.part==3 { turbine(mut kit,s) } else if s.part==4 { receiver(mut kit,s) }
+    else if s.part==5 { manta(mut kit,s) } else if s.part==6 { whale(mut kit,s) } else if s.part==7 { jelly(mut kit,s) }
+    else if s.part==8 { hoist(mut kit,s) } else if s.part==9 { sundial(mut kit,s) } else { yucca(mut kit,s) }
+    let g=bloodshot.Geometry3D {}
+    let rig=Workbench {
+        spec:s,coat:g.add(move kit.coat),rim:g.add(move kit.rim)
+        inlay:g.add(move kit.inlay),lamps:g.add(move kit.lamps)
+    }
+    let seq=bloodshot.Seq.new()
+    let _=seq.beat("Inspection")
+    seq.seek(bloodshot.ms(1000))
+    bloodshot.Scene<Workbench> {
+        title:"Alpenrush Workshop",duration_ns:bloodshot.ms(1000),rig:move rig
+        geometry:move g,tl:seq.compile_timeline()?,audio:[]
+        spec:bloodshot.CanvasSpec {fps:bloodshot.Fps(24u32),..bloodshot.CanvasSpec.hd1080p60()}
+    }
+}
+priv fn controls(mut p:bloodshot.FilmParams) -> Result<Recipe,bloodshot.Error> {
+    try { .Ok(recipe(mut p)?) } catch { e => .Err(e) }
+}
+priv fn build(s:Recipe) -> Result<bloodshot.Scene<Workbench>,bloodshot.Error> {
+    try { .Ok(film(s)?) } catch { e => .Err(e) }
+}
+pub fn run(args:Vec<str>) -> u8 needs {
+    std.sys.Fs,std.sys.Process,std.sys.Env,std.sys.Stdio,std.sys.Clock,
+    ui.WindowHost,bloodshot.Host,bloodshot.TextHost
+} {
+    bloodshot.run_parametric_cli(args,controls,build)
+}
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

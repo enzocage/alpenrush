@@ -1,0 +1,864 @@
+namespace alpenrush
+
+@repr(C)
+@derive(Copy)
+pub struct Driver {
+    distance: f64 = 0.0
+    lane: f64 = 0.0
+    speed: f64 = 0.0
+    stun: f64 = 0.0
+    bend: f64 = 0.0
+    line: f64 = 0.0
+    lateral: f64 = 0.0
+    brake: f64 = 0.0
+    home: f64 = 0.0
+    pace: f64 = 0.0
+    decision: f64 = 0.0
+    dash: f64 = 0.0
+    recovery: f64 = 0.0
+    arc: f64 = 0.0
+    item: f64 = 0.0
+    next_box: f64 = 94.0
+    rack: f64 = 0.0
+    shield: f64 = 0.0
+    rocket: f64 = 0.0
+    lockout: f64 = 0.0
+    immunity: f64 = 0.0
+    think: f64 = 0.0
+    finish: f64 = 0.0
+    carried: f64 = 0.0
+    wave: f64 = 0.0
+    mass: f64 = 1.0
+    drive_power: f64 = 1.0
+    grip: f64 = 1.0
+    top_speed: f64 = 65.0
+}
+
+priv const COUNT: u64 = 11u64
+
+// Layout shared with simulation.js. Distances are in metres, time in seconds.
+@repr(C)
+pub struct Race {
+    distance: f64 = 0.0
+    lane: f64 = 0.0
+    speed: f64 = 0.0
+    lateral: f64 = 0.0
+    elapsed: f64 = 0.0
+    lap: f64 = 1.0
+    best: f64 = 0.0
+    split: f64 = 0.0
+    place: f64 = 12.0
+    gate: f64 = 29.0
+    laps: f64 = 3.0
+    done: f64 = 0.0
+
+    charge: f64 = 60.0
+    boost: f64 = 0.0
+    slide: f64 = 0.0
+    yaw: f64 = 0.0
+    draft: f64 = 0.0
+    impact: f64 = 0.0
+    drift_metres: f64 = 0.0
+    drift_total: f64 = 0.0
+    hits: f64 = 0.0
+    last_lap: f64 = 0.0
+    boost_seconds: f64 = 0.0
+    draft_seconds: f64 = 0.0
+    difficulty: f64 = 1.0
+    item: f64 = 0.0
+    collected: f64 = 0.0
+    used: f64 = 0.0
+    next_box: f64 = 94.0
+    rack: f64 = 0.0
+    shield: f64 = 0.0
+    pulse: f64 = 0.0
+    rocket: f64 = 0.0
+    nearby: f64 = 0.0
+    battle_time: f64 = 0.0
+    hit_delay: f64 = 0.0
+    stun: f64 = 0.0
+    immunity: f64 = 0.0
+    auto_shield: f64 = 0.0
+    blocks: f64 = 0.0
+    shocks: f64 = 0.0
+    pulse_origin: f64 = 0.0
+    pulse_hits: f64 = 0.0
+    enemy_pulse: f64 = 0.0
+    sender: f64 = 0.0
+    warning: f64 = 0.0
+    cooldown: f64 = 11.0
+    breakaway: f64 = 0.0
+    grip: f64 = 1.0
+    load: f64 = 0.0
+    pitch: f64 = 0.0
+    rear_torque: f64 = 0.0
+    wheelspin: f64 = 0.0
+    mass: f64 = 1.0
+    drive_power: f64 = 1.0
+    top_speed: f64 = 65.0
+    field: [Driver; 11] = [Driver {}; 11]
+}
+
+priv const DT: f64 = 1.0 / 120.0
+
+@export("grid")
+pub fn grid(mut r: Race, difficulty: f64) {
+    r = Race { difficulty: clamp(difficulty, 0.0, 2.0) }
+    let rows: [f64; 11] = [3.4, 3.9, 9.5, 10.1, 9.6, 15.7, 16.4, 15.9, 22.1, 22.8, 22.4]
+    let lanes: [f64; 11] = [-3.9, 3.9, -4.25, 0.0, 4.25, -4.25, 0.0, 4.25, -4.25, 0.0, 4.25]
+    let home: [f64; 11] = [-4.6, 1.52, -1.52, 1.52, 4.6, -4.6, -1.52, 4.6, -4.6, 1.52, 4.6]
+    let pace: [f64; 11] = [50.3, 51.4, 55.8, 52.3, 57.8, 54.0, 57.2, 55.1, 58.2, 59.4, 60.7]
+    for i in 0..COUNT {
+        r.field[i] = Driver {
+            distance: rows[i], lane: lanes[i], line: lanes[i], home: home[i], pace: pace[i],
+            decision: 1.15 + i.to_f64() * 0.085, recovery: 6.0 + i.to_f64() * 1.17
+        }
+    }
+}
+
+priv fn clamp(x: f64, lo: f64, hi: f64) -> f64 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+priv fn magnitude(x: f64) -> f64 { if x < 0.0 { -x } else { x } }
+
+priv fn contact(mut r: Race, force: f64) {
+    if r.shield > 0.0 { return }
+    if r.impact < 0.01 && force > 0.18 && r.hit_delay == 0.0 {
+        r.impact = clamp(force, 0.15, 1.0)
+        r.hits += 1.0
+        r.hit_delay = 0.82
+        r.boost = 0.0
+    }
+}
+
+// Use the shortest signed separation, so a car can also lap a slower rival.
+priv fn gap_to(d: f64, length: f64) -> f64 {
+    let gap = d
+    while gap > length * 0.5 { gap -= length }
+    while gap < -length * 0.5 { gap += length }
+    gap
+}
+
+// Cars use metres along and across the road. Project velocity along the
+// shallowest contact normal, apply an impulse only if closing, then resolve
+// the overlap separately. A stopped motor cannot be restarted by a collision.
+priv fn inverse_mass(car: Driver) -> f64 {
+    if car.stun > 0.0 { return 0.0 }
+    if car.shield > 0.0 { return 0.16 / car.mass }
+    if car.rocket > 0.0 { return 0.27 / car.mass }
+    1.0 / car.mass
+}
+
+// Disabled wheels stay locked along the track, but can slide sideways
+// under the blast. The emitter can shoulder a disabled car aside. Hitting
+// it straight on costs more momentum than brushing its corner.
+priv fn shove(mut moving: Driver, mut stopped: Driver, side: f64, depth: f64) -> f64 {
+    let target = clamp(stopped.lane + side * (depth + 0.0001), -6.5, 6.5)
+    let blocked = depth - magnitude(target - stopped.lane)
+    stopped.lane = target
+    if blocked > 0.0 { moving.lane -= blocked * side }
+    if moving.lateral * side > 0.0 { moving.lateral *= -0.21 }
+    stopped.lateral = side * clamp(stopped.lateral * side, 1.3, 14.0)
+    if depth < 0.12 { return 0.0 }
+    let loss = clamp(depth * 0.072, 0.0, 0.16)
+    moving.speed *= 1.0 - loss
+    moving.lateral -= side * loss * 14.0
+    loss * 4.5
+}
+
+priv fn collide(mut a: Driver, mut b: Driver, length: f64) -> f64 {
+    let dz = gap_to(b.distance - a.distance, length)
+    let dx = b.lane - a.lane
+    let across = 2.19 - magnitude(dx)
+    let along = 4.54 - magnitude(dz)
+    if across <= 0.0 || along <= 0.0 { return 0.0 }
+    let side = if dx < 0.0 { -1.0 } else { 1.0 }
+    if a.stun > 0.0 && b.stun > 0.0 {
+        a.lane -= side * across * 0.5
+        b.lane += side * across * 0.5
+        a.lateral = 0.0
+        b.lateral = 0.0
+        return 0.0
+    }
+    if b.stun > 0.0 && (a.wave > 0.0 || a.shield > 0.0 || a.rocket > 0.0) {
+        return shove(mut a, mut b, side, across)
+    }
+    if a.stun > 0.0 && (b.wave > 0.0 || b.shield > 0.0 || b.rocket > 0.0) {
+        return shove(mut b, mut a, -side, across)
+    }
+    let mass_a = inverse_mass(a)
+    let mass_b = inverse_mass(b)
+    let sum = mass_a + mass_b
+    if sum == 0.0 { return 0.0 }
+    let front = if dz < 0.0 { -1.0 } else { 1.0 }
+    let bounce = if a.shield > 0.0 || b.shield > 0.0 { 0.55 } else { 0.19 }
+    if along <= across {
+        let closing = (a.speed - b.speed) * front
+        let impulse = (1.0 + bounce) * clamp(closing, 0.0, 115.0) / sum
+        let separate = (along + 0.0001) / sum
+        a.distance -= front * separate * mass_a
+        b.distance += front * separate * mass_b
+        if closing <= 0.0 { return 0.0 }
+        a.speed = clamp(a.speed - front * impulse * mass_a, 0.0, 113.0)
+        b.speed = clamp(b.speed + front * impulse * mass_b, 0.0, 113.0)
+        let glance = clamp(dx * impulse * 0.23, -5.8, 5.8)
+        a.lateral -= glance * mass_a
+        b.lateral += glance * mass_b
+        return closing * 0.057
+    }
+    let closing = (a.lateral - b.lateral) * side
+    let impulse = (1.22 + bounce) * clamp(closing, 0.0, 29.0) / sum
+    let correction = (across + 0.0001) / sum
+    a.lane -= side * correction * mass_a
+    b.lane += side * correction * mass_b
+    if closing <= 0.0 { return 0.0 }
+    a.lateral -= side * impulse * mass_a
+    b.lateral += side * impulse * mass_b
+    let friction = clamp((a.speed - b.speed) / sum, -impulse * 0.18, impulse * 0.18)
+    a.speed = clamp(a.speed - friction * mass_a, 0.0, 113.0)
+    b.speed = clamp(b.speed + friction * mass_b, 0.0, 113.0)
+    closing * 0.077
+}
+
+priv fn slipstream(mut r: Race, car: Driver, length: f64) {
+    let gap = gap_to(car.distance - r.distance, length)
+    let offset = magnitude(car.lane - r.lane)
+    if gap > 4.54 && gap < 37.0 && offset < 2.4 && car.speed > 15.0 && r.speed > 15.0 {
+        let strength = (1.0 - offset / 2.4) * (1.0 - gap / 40.0)
+        if strength > r.draft { r.draft = strength }
+    }
+}
+
+// Driving on the inside of a bend shortens the travelled path. Capping the
+// ratio keeps the Frenet frame well behaved at the sharpest hairpin.
+priv fn advance(speed: f64, offset: f64, bend: f64) -> f64 {
+    speed * DT / clamp(1.0 - offset * bend, 0.878, 1.122)
+}
+
+// Look for an open line, pricing both a slower car ahead and a faster one
+// about to pass. Penalise crossing occupied lanes, even if the exit is open.
+priv fn cost(car: Driver, lane: f64, other: Driver, length: f64) -> f64 {
+    let dz = gap_to(other.distance - car.distance, length)
+    if dz < -14.0 || dz > 45.0 { return 0.0 }
+    let dx = magnitude(other.lane - lane)
+    let crossing = (other.lane - car.lane) * (other.lane - lane) < 0.0
+    if magnitude(dz) < 6.15 && (dx < 2.45 || crossing) { return 44.0 }
+    if dx > 2.36 { return 0.0 }
+    if dz < 0.0 {
+        return if other.speed > car.speed + 1.0 { 14.0 } else { 0.0 }
+    }
+    let closing = clamp((car.speed - other.speed) * 0.64, -2.0, 6.0)
+    (1.0 - dz / 45.0) * (4.0 + closing)
+}
+
+priv fn choose(r: Race, index: u64, player: Driver, length: f64) -> f64 {
+    let car = r.field[index]
+    let ideal = car.home * 0.54 + clamp(car.bend * 111.0, -3.2, 3.2)
+    let until_box = car.next_box - car.distance
+    let collecting = until_box > 10.0 && until_box < 115.0 && car.item == 0.0
+    let recover = r.distance - car.distance > 48.0
+    let best: f64 = 10000.0
+    let choice = car.line
+    for lane in [-4.59f64, -1.53, 1.53, 4.59] {
+        let score = magnitude(ideal - lane) * 0.54 + magnitude(lane - car.lane) * 0.39
+        if magnitude(lane - car.line) < 0.2 { score -= 0.91 }
+        if collecting {
+            let item = power_at(lane, car.rack)
+            if recover && item == 3.0 { score -= 11.0 }
+            if !recover && item == 1.0 && index % 3 == 0 { score -= 6.4 }
+            if !recover && item == 3.0 && index % 3 == 2 { score -= 4.7 }
+        }
+        score += cost(car, lane, player, length)
+        for j in 0..COUNT {
+            if index != j { score += cost(car, lane, r.field[j], length) }
+        }
+        if score < best { best = score; choice = lane }
+    }
+    choice
+}
+
+// Traffic can box a car in, hold its line or force it to ease off. Register
+// contact along the short axis so cars never jump sideways on a rear impact.
+priv fn follow(mut car: Driver, other: Driver, length: f64, mut limit: f64) {
+    let gap = gap_to(other.distance - car.distance, length)
+    if magnitude(gap) > 24.0 { return }
+    let side = car.lane - other.lane
+    if magnitude(gap) < 5.3 && magnitude(side) < 2.54 && side * car.lateral < 0.0 {
+        car.lateral = 0.0
+    }
+    if gap <= 0.0 || magnitude(side) > 2.22 { return }
+    let following = other.speed + (gap - 6.48) * 1.28
+    if following < limit { limit = following }
+}
+
+priv fn drive(r: Race, index: u64, player: Driver, length: f64) -> Driver {
+    let car = r.field[index]
+    decay(mut car.stun)
+    decay(mut car.shield)
+    decay(mut car.rocket)
+    decay(mut car.immunity)
+    decay(mut car.think)
+    if car.item > 0.0 { car.carried += DT }
+    decay(mut car.lockout)
+    decay(mut car.wave)
+    if car.stun > 0.0 {
+        car.speed = 0.0
+        car.lane = clamp(car.lane + car.lateral * DT, -6.5, 6.5)
+        car.lateral *= 0.955
+        return car
+    }
+    decay(mut car.decision)
+    decay(mut car.dash)
+    decay(mut car.recovery)
+    if car.decision == 0.0 {
+        car.line = choose(r, index, player, length)
+        car.decision = 0.32 + index.to_f64() * 0.013
+    }
+    let corner = clamp(magnitude(car.bend) * 39.0 - 0.27, 0.0, 1.0)
+    let gap = r.distance - car.distance
+    let diff = r.difficulty - 1.0
+    // Pace is independent of the player's instantaneous speed. A bounded
+    // reserve helps trailing cars, but is unavailable after a power hit.
+    let reserve = if (r.breakaway > 0.0 && gap < 135.0) || car.lockout > 0.0 { 0.0 } else {
+        clamp((gap - 15.0) * 0.174, 0.0, 12.5)
+    }
+    let conserve = clamp((-gap - 21.0) * 0.22, 0.0, 20.0)
+    let target = car.pace + 4.5 + (car.top_speed - 65.0) * 0.62 + diff * 6.4 + reserve - conserve - corner * 8.3 / car.grip
+    if car.recovery == 0.0 && gap > 3.0 && corner < 0.45 && r.breakaway == 0.0 && car.lockout == 0.0 {
+        car.dash = 1.84
+        car.recovery = 13.0 - index.to_f64() * 0.44
+    }
+    if car.dash > 0.0 { target += 7.5 }
+    target = clamp(target, 23.0, 79.0)
+    if car.rocket > 0.0 { target = 112.0 - corner * 11.0 }
+    let lateral = clamp((car.line - car.lane) * 2.95, -4.35, 4.35)
+    car.lateral += (lateral - car.lateral) * DT * 7.5 * car.grip
+    follow(mut car, player, length, mut target)
+    for j in 0..COUNT {
+        if index != j { follow(mut car, r.field[j], length, mut target) }
+    }
+    let boost = if car.dash > 0.0 { 6.0 } else { 0.0 }
+    let launch = if car.rocket > 0.0 { 35.0 } else { 0.0 }
+    let acceleration = (8.3 + (car.pace - 50.0) * 0.175 + diff * 0.63) * car.drive_power + boost + launch
+    car.brake = if target < car.speed - 2.0 { 1.0 } else { 0.0 }
+    car.speed += clamp(target - car.speed, -22.0 * DT, acceleration * DT)
+    car.speed = clamp(car.speed, 0.0, 110.0)
+    car.lane = clamp(car.lane + car.lateral * DT, -5.37, 5.37)
+    car.distance += advance(car.speed, car.lane, car.arc)
+    car
+}
+
+priv fn traffic(mut r: Race, length: f64) {
+    let player = Driver {
+        distance: r.distance, lane: r.lane, speed: r.speed, lateral: r.lateral,
+        shield: r.shield, stun: r.stun, rocket: r.rocket, mass: r.mass,
+        wave: if r.enemy_pulse == 0.0 { r.pulse } else { 0.0 }
+    }
+    let next = [Driver {}; 11]
+    for i in 0..COUNT { next[i] = drive(r, i, player, length) }
+    // A second pass absorbs simultaneous contacts in a crowded pack.
+    for _pass in 0..2 {
+        for i in 0..COUNT {
+            let a = next[i]
+            for j in i+1..COUNT {
+                let b = next[j]
+                let _ = collide(mut a, mut b, length)
+                next[j] = b
+            }
+            let force = collide(mut player, mut a, length)
+            contact(mut r, force)
+            a.lane = clamp(a.lane, -6.5, 6.5)
+            next[i] = a
+        }
+    }
+    r.distance = player.distance
+    r.speed = player.speed
+    r.lateral = player.lateral
+    r.lane = clamp(player.lane, -6.6, 6.6)
+    r.draft = 0.0
+    r.place = 1.0
+    r.nearby = 0.0
+    let end = r.gate + r.laps * length
+    for i in 0..COUNT {
+        let car = next[i]
+        if car.finish == 0.0 && car.distance >= end {
+            car.finish = crossing(r.elapsed, r.field[i].distance, car.distance, end)
+        }
+        r.field[i] = car
+        let gap = gap_to(car.distance - r.distance, length)
+        if magnitude(gap) < 12.0 { r.nearby += 1.0 }
+        slipstream(mut r, car, length)
+        if car.distance > r.distance { r.place += 1.0 }
+    }
+    if r.nearby > 0.0 { r.battle_time += DT }
+}
+
+priv fn steer_car(mut r: Race, steer: f64, curve: f64, handbrake: f64, brake: f64) {
+    let grip = clamp(r.speed / 11.0, 0.0, 1.0)
+    let rocket = if r.rocket > 0.0 { 1.0 } else { 0.0 }
+    let drifting = handbrake > 0.0 && r.speed > 17.0 && magnitude(steer) > 0.15
+    // On throttle, excess rear-axle torque can break traction at low
+    // speed. Lifting the throttle settles the car before corner entry.
+    let slide_target = if drifting { steer } else { steer * r.wheelspin * 0.52 }
+    r.slide += (slide_target - r.slide) * DT * 5.7
+    let amount = magnitude(r.slide)
+    let resistance = (1.0 - amount * 0.5) * (1.0 - rocket * 0.62)
+    let slip = clamp(curve * r.speed * r.speed * 0.15 * resistance / r.grip, -16.0, 16.0)
+    let brake_load = clamp(brake, 0.0, 1.0) * clamp(r.speed / 55.0, 0.0, 1.0)
+    let response = (8.5 - amount * 4.65 - brake_load * 1.4) * r.grip
+    let control = steer * grip * (13.0 - amount * 3.65 + rocket * 2.0) * (1.0 - brake_load * 0.15)
+    let target = control - slip
+    // Limit lateral acceleration so steering reversals carry inertia.
+    let force = clamp((target - r.lateral) * response, -65.0 * r.grip, 65.0 * r.grip)
+    r.lateral += force * DT
+    r.lane += r.lateral * DT
+    r.yaw += (r.lateral * 0.012 + r.slide * (0.405 + r.rear_torque * 0.052) - r.yaw) * DT * 12.0
+    r.load += (clamp(force / 65.0, -1.0, 1.0) - r.load) * DT * 10.0
+    let overspeed = clamp(magnitude(slip) - 8.6, 0.0, 6.0)
+    let scrub = (overspeed * 1.63 + amount * 0.74) * (1.0 - rocket)
+    r.speed = clamp(r.speed - scrub * DT, 0.0, 113.0)
+    if magnitude(r.lane) > 5.5 {
+        let surface = clamp((magnitude(r.lane) - 5.5) / 0.9, 0.0, 1.0)
+        if r.shield == 0.0 { r.speed *= 1.0 - surface * (0.50 - rocket * 0.34) * DT }
+        if magnitude(r.lane) > 6.6 {
+            let impact = magnitude(r.lateral)
+            contact(mut r, (impact - 1.65) * 0.097)
+            if r.shield == 0.0 && impact > 4.0 {
+                r.speed = clamp(r.speed - 0.55 * (impact - 4.0), 0.0, 113.0)
+            }
+            r.lane = clamp(r.lane, -6.6, 6.6)
+            r.lateral *= -0.37
+        }
+    }
+    if drifting && magnitude(r.lane) < 5.55 && amount > 0.33 {
+        r.drift_metres += r.speed * DT
+        r.drift_total += r.speed * DT
+        if r.boost < 0.5 { r.charge += 28.0 * DT * amount }
+    } else if amount < 0.18 {
+        r.drift_metres = 0.0
+    }
+}
+
+priv fn accelerate(mut r: Race, gas: f64, brake: f64, nitro: f64, handbrake: f64) {
+    let available = r.charge > 0.2 && (r.boost > 0.5 || r.charge >= 4.0)
+    let thrust = r.rocket > 0.0
+    let firing = brake == 0.0 && (thrust || (nitro > 0.0 && available && r.impact < 0.18 && r.speed > 4.0))
+    r.boost = if firing { 1.0 } else { 0.0 }
+    if firing {
+        if !thrust { r.charge -= 23.0 * DT }
+        r.boost_seconds += DT
+    } else if r.draft > 0.08 {
+        r.charge += r.draft * 21.0 * DT
+        r.draft_seconds += DT
+    }
+    // Gearing and drag make the indicated unboosted speed attainable for
+    // each chassis. A launch advantage tapers away in the higher gears.
+    let geared = r.speed * 65.0 / r.top_speed
+    let drag = 1.52 + 0.0026 * geared * geared * (1.0 - r.draft * 0.45)
+    let top = if thrust { 112.0 } else if firing { r.top_speed + 17.0 } else { r.top_speed }
+    let excess = clamp((r.speed - top) * 1.55, 0.0, 19.0)
+    let launch = 1.0 + (r.drive_power - 1.0) * clamp(1.0 - geared / 65.0, 0.0, 1.0)
+    let spin = if thrust || brake > 0.0 { 0.0 } else {
+        r.rear_torque * gas * clamp(1.12 - r.speed * r.grip / 23.0, 0.0, 1.0)
+    }
+    r.wheelspin += (spin - r.wheelspin) * DT * 8.5
+    let engine = gas * (12.55 + clamp(1.0 - r.speed / 19.0, 0.0, 1.0) * 1.2) * launch
+    let boost = if thrust { 52.0 } else { 17.0 }
+    let power = engine + r.boost * boost - brake * 32.0 * r.grip - handbrake * 5.7 - drag - excess - r.wheelspin * 0.52
+    let limit = if r.speed > top { r.speed } else { top }
+    r.speed = clamp(r.speed + power * DT, 0.0, limit)
+    r.pitch += (clamp(power / 34.0, -1.0, 1.0) - r.pitch) * DT * 9.0
+}
+
+// Both player and rivals cross the gate partway through a simulation step.
+// Use actual progress, which includes the racing line and any contact.
+priv fn crossing(time: f64, prior: f64, distance: f64, gate: f64) -> f64 {
+    let moved = clamp(distance - prior, 0.00001, 4.0)
+    time - DT * clamp((distance - gate) / moved, 0.0, 1.0)
+}
+
+priv fn timing(mut r: Race, prior: f64, length: f64) {
+    if prior < r.gate && r.distance >= r.gate && r.split == 0.0 {
+        r.split = crossing(r.elapsed, prior, r.distance, r.gate)
+    }
+    let gate = r.gate + r.lap * length
+    if r.distance >= gate {
+        let time = crossing(r.elapsed, prior, r.distance, gate)
+        r.last_lap = time - r.split
+        if r.best == 0.0 || r.last_lap < r.best { r.best = r.last_lap }
+        r.split = time
+        if r.lap == r.laps {
+            r.elapsed = time
+            r.place = 1.0
+            for i in 0..COUNT {
+                if r.field[i].finish > 0.0 && r.field[i].finish < r.elapsed { r.place += 1.0 }
+            }
+            r.done = 1.0
+        } else {
+            r.lap += 1.0
+            r.charge += 24.0
+        }
+    }
+}
+
+// Pick a capsule by steering through its lane. The next rack rotates the
+// three powers. An unused power stays in the inventory until triggered.
+priv fn power_at(offset: f64, rack: f64) -> f64 {
+    let line = if offset < -2.0 { -4.0 } else if offset > 2.0 { 4.0 } else { 0.0 }
+    if magnitude(offset - line) >= 1.83 { return 0.0 }
+    let kind = rack + (line + 4.0) / 4.0
+    if kind >= 3.0 { kind -= 3.0 }
+    kind + 1.0
+}
+
+priv fn collect(mut r: Race, length: f64) {
+    if r.distance < r.next_box { return }
+    if r.item == 0.0 {
+        r.item = power_at(r.lane, r.rack)
+        if r.item > 0.0 { r.collected += 1.0 }
+    }
+    r.rack += 1.0
+    if r.rack >= 3.0 { r.rack = 0.0 }
+    r.next_box += length / 7.0
+}
+
+priv fn cut_power(mut car: Driver) -> bool {
+    if car.shield > 0.0 || car.immunity > 0.0 { return false }
+    if car.item == 1.0 {
+        car.item = 0.0
+        car.shield = 4.2
+        return false
+    }
+    car.stun = 1.26
+    car.immunity = 8.5
+    car.lockout = 5.7
+    car.speed = 0.0
+    car.lateral = 0.0
+    car.dash = 0.0
+    car.rocket = 0.0
+    car.brake = 1.0
+    true
+}
+
+priv fn defend(mut r: Race) {
+    if r.shield > 0.0 || r.immunity > 0.0 { return }
+    if r.item == 1.0 {
+        r.item = 0.0
+        r.shield = 6.5
+        r.auto_shield = 1.85
+        r.blocks += 1.0
+        r.used += 1.0
+        return
+    }
+    r.stun = 1.26
+    r.immunity = 8.5
+    r.speed = 0.0
+    r.lateral = 0.0
+    r.slide = 0.0
+    r.wheelspin = 0.0
+    r.drift_metres = 0.0
+    r.rocket = 0.0
+    r.boost = 0.0
+    r.shocks += 1.0
+    r.charge = 100.0
+}
+
+priv fn pulse(mut r: Race, source: u64, length: f64) {
+    let origin = if source == COUNT { r.distance } else { r.field[source].distance }
+    let row = if source == COUNT { r.lane } else { r.field[source].lane }
+    if source != COUNT { r.field[source].wave = 1.0 }
+    r.pulse_origin = origin
+    r.pulse = 1.0
+    r.pulse_hits = 0.0
+    r.enemy_pulse = if source == COUNT { 0.0 } else { 1.0 }
+    let reach = if source == COUNT { 135.0 } else { 78.0 }
+    for i in 0..COUNT {
+        if i != source && magnitude(gap_to(r.field[i].distance - origin, length)) < reach {
+            let car = r.field[i]
+            if cut_power(mut car) {
+                r.pulse_hits += 1.0
+                let offset = car.lane - row
+                let push = clamp(2.56 - magnitude(offset), 0.0, 2.56) * 5.6
+                car.lateral = if offset < 0.0 { -push } else { push }
+            }
+            r.field[i] = car
+        }
+    }
+    if source != COUNT && magnitude(gap_to(r.distance - origin, length)) < reach {
+        defend(mut r)
+    }
+    if source == COUNT && r.pulse_hits > 0.0 { r.breakaway = 4.4 }
+}
+
+@export("activate")
+pub fn activate(mut r: Race, length: f64) {
+    if r.item == 0.0 || r.done > 0.0 || r.stun > 0.0 || length < 100.0 { return }
+    if r.item == 1.0 {
+        r.shield = 6.5
+    } else if r.item == 2.0 {
+        pulse(mut r, COUNT, length)
+    } else {
+        r.rocket = 3.15
+        r.breakaway = 4.55
+        r.charge = 100.0
+    }
+    r.item = 0.0
+    r.used += 1.0
+}
+
+// Rivals have the same rotating capsule lines. Only one opponent can
+// telegraph an attack at a time. Stop the sender or outrun the wave.
+priv fn tactics(mut r: Race, length: f64) {
+    decay(mut r.cooldown)
+    if r.warning > 0.0 {
+        let sender = r.sender.to_u64()
+        if r.field[sender].stun > 0.0 || r.field[sender].finish > 0.0 {
+            r.warning = 0.0
+            r.cooldown = 4.0
+        } else {
+            decay(mut r.warning)
+            if r.warning == 0.0 {
+                pulse(mut r, sender, length)
+                r.cooldown = 34.0 - 6.0 * r.difficulty
+            }
+        }
+    }
+    // Stagger launches. An entire grid at once would erase both a good
+    // overtaking move and the player's opportunity to exit a pile-up.
+    let active_rockets: f64 = 0.0
+    for i in 0..COUNT {
+        if r.field[i].rocket > 0.0 && r.distance - r.field[i].distance < 135.0 { active_rockets += 1.0 }
+    }
+    for i in 0..COUNT {
+        let car = r.field[i]
+        if car.stun > 0.0 || car.finish > 0.0 { continue }
+        if car.distance >= car.next_box {
+            if car.item == 0.0 {
+                car.item = power_at(car.lane, car.rack)
+                car.carried = 0.0
+                car.think = 0.42 + i.to_f64() * 0.077
+            }
+            car.rack += 1.0
+            if car.rack >= 3.0 { car.rack = 0.0 }
+            car.next_box += length / 7.0
+        }
+        let behind = gap_to(r.distance - car.distance, length)
+        if car.think == 0.0 && car.lockout == 0.0 {
+            if car.item == 3.0 && behind > 2.0 - 5.0 * r.difficulty && magnitude(car.bend) < 0.015 &&
+                car.rocket == 0.0 && (behind >= 135.0 || (r.rocket == 0.0 && active_rockets < 1.0 + r.difficulty)) {
+                car.rocket = 3.15
+                car.item = 0.0
+                if behind < 135.0 { active_rockets += 1.0 }
+            } else if car.item == 2.0 && r.cooldown == 0.0 && r.warning == 0.0 &&
+                behind > -12.0 && behind < 52.0 && r.stun == 0.0 && car.speed > 22.0 && r.immunity == 0.0 &&
+                (r.place < 11.0 || r.difficulty == 2.0) {
+                r.warning = 1.72
+                r.sender = i.to_f64()
+                car.item = 0.0
+            } else if car.item == 1.0 && car.shield == 0.0 && car.carried > 4.5 {
+                car.shield = 5.0
+                car.item = 0.0
+            } else if car.item == 2.0 && car.carried > 3.4 {
+                car.item = 0.0
+            }
+        }
+        r.field[i] = car
+    }
+}
+
+priv fn decay(mut value: f64) {
+    if value > DT { value -= DT } else { value = 0.0 }
+}
+
+// One fixed simulation step. Driver.bend is curvature in radians per metre.
+@export("tick")
+pub fn tick(mut r: Race, gas: f64, brake: f64, steer: f64, curve: f64, length: f64,
+    nitro: f64, handbrake: f64) {
+    if r.done > 0.0 || length < 100.0 { return }
+    r.elapsed += DT
+    decay(mut r.shield)
+    decay(mut r.hit_delay)
+    decay(mut r.pulse)
+    decay(mut r.rocket)
+    r.impact = clamp(r.impact - 2.3 * DT, 0.0, 1.0)
+    decay(mut r.immunity)
+    decay(mut r.stun)
+    decay(mut r.breakaway)
+    decay(mut r.auto_shield)
+    if r.stun == 0.0 {
+        accelerate(mut r, gas, brake, nitro, handbrake)
+        steer_car(mut r, steer, curve, handbrake, brake)
+    } else {
+        r.lane = clamp(r.lane + r.lateral * DT, -6.6, 6.6)
+        r.lateral *= 0.955
+        r.yaw *= 0.96
+        r.pitch *= 0.93
+        r.load *= 0.93
+    }
+    let prior = r.distance
+    r.distance += advance(r.speed, r.lane, curve)
+    traffic(mut r, length)
+    collect(mut r, length)
+    tactics(mut r, length)
+    timing(mut r, prior, length)
+    r.charge = clamp(r.charge, 0.0, 100.0)
+}
+
+test "the first crossing starts the stopwatch without completing a lap" {
+    let r = Race { distance: 29.1, elapsed: 2.0 }
+    timing(mut r, 28.95, 500.0)
+    assert r.lap == 1.0
+    assert magnitude(r.split - (2.0 - DT * 2.0 / 3.0)) < 0.000001
+    assert r.best == 0.0
+}
+
+test "a photo finish counts time at the gate instead of the furthest bumper at the tick end" {
+    let r = Race { distance: 1529.3, elapsed: 91.0, lap: 3.0, split: 62.0 }
+    r.field[0].finish = crossing(91.0, 1528.6, 1529.4, 1529.0)
+    r.field[1].finish = crossing(91.0, 1528.97, 1529.14, 1529.0)
+    timing(mut r, 1528.93, 500.0)
+    assert r.done == 1.0 && r.place == 2.0
+    assert r.field[0].finish > r.elapsed && r.field[1].finish < r.elapsed
+    assert r.best == r.last_lap && r.last_lap == r.elapsed - 62.0
+}
+
+test "a close car charges the slipstream only on the same line" {
+    let r = Race { speed: 35.0 }
+    slipstream(mut r, Driver { distance: 14.0, lane: 3.0, speed: 40.0 }, 500.0)
+    assert r.draft == 0.0
+    slipstream(mut r, Driver { distance: 14.0, speed: 40.0 }, 500.0)
+    assert r.draft > 0.5
+    accelerate(mut r, 1.0, 0.0, 0.0, 0.0)
+    assert r.charge > 60.0
+}
+
+test "the three lanes award different single-use powers" {
+    let r = Race { distance: 94.0, lane: -4.0 }
+    collect(mut r, 1000.0)
+    assert r.item == 1.0
+    activate(mut r, 1000.0)
+    assert r.lane == -4.0
+    assert r.shield > 0.0
+    assert r.item == 0.0
+    r.distance = r.next_box
+    r.field[4].distance = r.distance + 55.0
+    collect(mut r, 1000.0)
+    activate(mut r, 1000.0)
+    assert r.field[4].stun > 0.0
+    assert r.field[1].stun == 0.0
+    r.distance = r.next_box
+    collect(mut r, 1000.0)
+    activate(mut r, 1000.0)
+    assert r.rocket > 0.0
+    activate(mut r, 1000.0)
+    assert r.used == 3.0
+}
+
+test "bumper contact transfers momentum and avoids a second rebound" {
+    let a = Driver { speed: 50.0 }
+    let b = Driver { distance: 4.35, speed: 40.0 }
+    let force = collide(mut a, mut b, 500.0)
+    assert force > 0.1
+    assert a.speed > 40.0 && a.speed < 50.0
+    assert b.speed > a.speed
+    assert magnitude(a.speed + b.speed - 90.0) < 0.0001
+    assert b.distance - a.distance >= 4.54
+    assert collide(mut a, mut b, 500.0) == 0.0
+}
+
+test "side swipe deflects both cars without throwing either into another lane" {
+    let a = Driver { speed: 58.0, lateral: 7.0 }
+    let b = Driver { distance: 0.7, lane: 2.16, speed: 53.0 }
+    let _ = collide(mut a, mut b, 500.0)
+    assert b.lateral > a.lateral
+    assert a.lane >= -0.02 && b.lane < 2.18
+    assert a.speed > 56.0
+    assert b.speed > 53.0
+}
+
+test "a shield in inventory deploys only on a real enemy pulse" {
+    let r = Race { item: 1.0, speed: 51.0 }
+    r.field[0].distance = 100.0
+    pulse(mut r, 0, 1000.0)
+    assert r.item == 1.0
+    r.field[0].distance = 27.0
+    pulse(mut r, 0, 1000.0)
+    assert r.item == 0.0
+    assert r.shield > 6.0 && r.stun == 0.0 && r.speed == 51.0
+    assert r.blocks == 1.0 && r.used == 1.0
+    pulse(mut r, 0, 1000.0)
+    assert r.blocks == 1.0
+}
+
+test "pulse stops a rival, a bump cannot restart it, then it launches from zero" {
+    let r = Race { item: 2.0 }
+    r.field[0] = Driver { speed: 62.0, distance: 512.0, pace: 58.0 }
+    r.field[1] = Driver { speed: 47.0, distance: 490.0, item: 1.0 }
+    r.distance = 500.0
+    activate(mut r, 1500.0)
+    assert r.field[0].speed == 0.0 && r.field[0].stun > 0.0
+    assert r.field[1].speed == 47.0 && r.field[1].shield > 0.0
+    assert r.pulse_hits == 1.0
+    let a = Driver { distance: 507.7, speed: 42.0 }
+    let b = r.field[0]
+    let _ = collide(mut a, mut b, 1500.0)
+    assert b.speed == 0.0
+    for _i in 0..149 {
+        r.field[0] = drive(r, 0, Driver {}, 1500.0)
+    }
+    assert r.field[0].distance == 512.0 && r.field[0].speed == 0.0
+    for _i in 0..6 {
+        r.field[0] = drive(r, 0, Driver {}, 1500.0)
+    }
+    assert r.field[0].speed > 0.0 && r.field[0].speed < 1.0
+}
+
+test "an announced enemy pulse forces the unshielded player to restart" {
+    let r = Race { distance: 320.0, speed: 61.0, cooldown: 0.0, place: 6.0 }
+    r.field[2] = Driver { speed: 60.0, distance: 286.0, item: 2.0 }
+    tactics(mut r, 1500.0)
+    assert r.warning > 1.5 && r.speed == 61.0
+    for _i in 0..210 { tactics(mut r, 1500.0) }
+    assert r.stun > 1.18 && r.speed == 0.0 && r.shocks == 1.0
+    for _i in 0..138 {
+        tick(mut r, 1.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0)
+    }
+    assert r.speed == 0.0 && r.distance == 320.0
+    for _i in 0..16 {
+        tick(mut r, 1.0, 0.0, 0.0, 0.0, 1500.0, 0.0, 0.0)
+    }
+    assert r.speed > 0.0 && r.speed < 2.0
+}
+
+test "rocket gains more than a hundred metres on a car cruising at 65 m per second" {
+    let r = Race { speed: 65.0, item: 3.0 }
+    activate(mut r, 1500.0)
+    for _i in 0..376 {
+        decay(mut r.rocket)
+        accelerate(mut r, 1.0, 0.0, 0.0, 0.0)
+        r.distance += r.speed * DT
+    }
+    assert r.speed > 110.0
+    assert r.distance - 65.0 * DT * 376.0 > 100.0
+    assert r.breakaway > 3.15
+}
+
+test "traction, gear ratios and impact masses distinguish the selected car" {
+    let light = Driver { speed: 40.0, mass: 0.76 }
+    let heavy = Driver { speed: 40.0, mass: 1.34 }
+    assert inverse_mass(heavy) < inverse_mass(light)
+    let buggy = Race { drive_power: 1.14, top_speed: 60.0 }
+    let sport = Race { drive_power: 0.97, top_speed: 68.3333333333 }
+    for _i in 0..180 {
+        accelerate(mut buggy, 1.0, 0.0, 0.0, 0.0)
+        accelerate(mut sport, 1.0, 0.0, 0.0, 0.0)
+    }
+    assert buggy.speed > sport.speed + 2.0
+    for _i in 0..4000 {
+        accelerate(mut buggy, 1.0, 0.0, 0.0, 0.0)
+        accelerate(mut sport, 1.0, 0.0, 0.0, 0.0)
+    }
+    assert buggy.speed == buggy.top_speed
+    assert sport.speed == sport.top_speed
+}
