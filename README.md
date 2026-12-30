@@ -1,6 +1,6 @@
 # Alpenrush 1.0
 
-**[Spiel herunterladen](https://github.com/enzocage/alpenrush/releases/download/v1.0.0/Alpenrush-1.0.html)** · [Spiel und Quellcode als ZIP](https://github.com/enzocage/alpenrush/releases/download/v1.0.0/Alpenrush-1.0.zip) · [Release](https://github.com/enzocage/alpenrush/releases/tag/v1.0.0)
+**[Spiel herunterladen](https://github.com/enzocage/alpenrush/raw/refs/tags/v1.0.0/Alpenrush.html)** · [Spiel und Quellcode als ZIP](https://github.com/enzocage/alpenrush/archive/refs/tags/v1.0.0.zip) · [Release](https://github.com/enzocage/alpenrush/releases/tag/v1.0.0)
 
 Starte mit einem schwarzen 1000-PS-Challenger oder wähle einen von elf weiteren Wagen. Fahre drei Runden gegen das volle Feld oder kämpfe über alle vier Strecken um den Cup.
 
@@ -8,7 +8,7 @@ Starte mit einem schwarzen 1000-PS-Challenger oder wähle einen von elf weiteren
 
 ## In 30 Sekunden auf der Strecke
 
-1. Lade **Alpenrush-1.0.html** herunter und öffne die Datei in einem aktuellen Browser mit WebGL 2. Die Datei enthält das gesamte Spiel einschließlich Musik und funktioniert offline. Im ZIP heißt sie **Alpenrush.html**.
+1. Lade das [ZIP-Paket](https://github.com/enzocage/alpenrush/archive/refs/tags/v1.0.0.zip) herunter und entpacke es. Öffne **Alpenrush.html** in einem aktuellen Browser mit WebGL 2. Die Datei enthält das gesamte Spiel einschließlich Musik und funktioniert offline.
 2. Wähle in der Garage mit den Pfeiltasten oder per Klick ein Auto. Ziehe am großen 3D-Modell, um es zu drehen. Bestätige mit **Enter**.
 3. Wähle **1 bis 4** für den Startkurs. Mit **K** wechselst du auf Wunsch zum Cup. Über **P** stellst du die Schwierigkeit ein.
 4. Halte **W** zum Losfahren. Nach 94 Metern wartet rechts die erste goldene Rakete. Löse sie mit **E** aus.

@@ -32,7 +32,7 @@ assert.equal(readdirSync('assets').filter(s=>s.endsWith('.mp3')).length,17)
 JS
 work=$(mktemp -d)
 trap 'rm -f -- "$work/Alpenrush.zip" && rmdir "$work"' EXIT
-zip -q -r "$work/Alpenrush.zip" README.md Alpenrush.html Alpenrush.jpg .gitignore *.blood *.wasm *.js *.css package.json package-lock.json template.html assets galerie cinema/ASSETS.md cinema/forge.sh cinema/rushforge.blood.in cinema/rushmaps.blood.in cinema/maps.sh cinema/pack-maps.mjs qa
+zip -q -r "$work/Alpenrush.zip" README.md Alpenrush.html Alpenrush.jpg .gitattributes .gitignore *.blood *.wasm *.js *.css package.json package-lock.json template.html assets galerie cinema/ASSETS.md cinema/forge.sh cinema/rushforge.blood.in cinema/rushmaps.blood.in cinema/maps.sh cinema/pack-maps.mjs qa
 unzip -tq "$work/Alpenrush.zip"
 if unzip -Z1 "$work/Alpenrush.zip" | grep -Ei '\.(mp4|mov|webm|dat|wav)$|(^|/)(\.git/|\.env|node_modules/|\.blood/)'; then exit 1; fi
 cp "$work/Alpenrush.zip" Alpenrush.zip
