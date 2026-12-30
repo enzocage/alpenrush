@@ -183,6 +183,11 @@ function road(scene, gate, shaded, weatherMap) {
           outgoingLight*=vec3(1.+tips*drift*.379);
           outgoingLight=mix(outgoingLight,vec3(.616,.897,.98),.514*drift*crystals.b);
           outgoingLight+=vec3(.04,.22,.33)*(.35+sheen)*(.6+stripe*.09+rough);
+          float metres=st.y*15.963;
+          float roof=smoothstep(506.,521.,metres)*(1.-smoothstep(596.,608.,metres))+
+            smoothstep(621.,635.,metres)*(1.-smoothstep(719.,732.,metres));
+          outgoingLight*=mix(vec3(1.),vec3(.167,.332,.53),roof);
+          outgoingLight+=roof*pow(edge,3.)*vec3(.011,.184,.198)*(.7+.24*stripe);
         }
         #include <opaque_fragment>
       `,
@@ -296,7 +301,7 @@ export async function scenery(scene, gate, maxSize) {
     weatherMap.colorSpace = T.NoColorSpace
     weatherMap.anisotropy = 4
   }
-  const sites = landmarks(scene)
+  const sites = landmarks(scene, weatherMap)
   const land =
     route.id === 'alps'
       ? landscape(scene, sites)

@@ -1,3 +1,12 @@
+import { observatory } from './observatory.js'
+import { crossing } from './aurora.js'
+import { whaleBay } from './whaleBay.js'
+import { geothermal } from './geothermal.js'
+import { fishing } from './fishing.js'
+import { station } from './station.js'
+import { icefield } from './icefield.js'
+import { inlet } from './icebreaker.js'
+import { driftIce } from './nordic.js'
 import { reef } from './aquarium.js'
 import { circuit } from './circuit.js'
 import { backbone } from './geology.js'
@@ -35,10 +44,23 @@ function desert(sites) {
   airfield(sites)
 }
 
-export function landmarks(scene) {
-  const populate = { alps: alpine, city, desert }[route.id]
+function polar(sites) {
+  inlet(sites)
+  station(sites)
+  icefield(sites)
+  fishing(sites)
+  geothermal(sites)
+  whaleBay(sites)
+  crossing(sites)
+  observatory(sites)
+  driftIce(sites)
+}
+
+export function landmarks(scene, weatherMap = null) {
+  const populate = { alps: alpine, city, desert, polar }[route.id]
   if (!populate) return null
   const sites = sitesFor(scene)
+  sites.weatherMap = weatherMap
   populate(sites)
   return sites
 }

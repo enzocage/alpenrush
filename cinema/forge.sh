@@ -9,7 +9,7 @@ cmp -s "$game/cinema/rushforge.blood.in" src/examples/flagship/rushforge.blood |
 ./scripts/bloodshot verify rushforge
 runner=./target/rushforge
 "$runner" --params --json > target/forge/options.json
-names=(shield pulse rocket turbine dish manta whale jelly hoist sundial yucca)
+names=(shield pulse rocket turbine dish manta whale jelly hoist sundial yucca puffin buoy snowcat rotor)
 shift
 if [[ $# -eq 0 ]]; then set -- "${!names[@]}"; fi
 for id in "$@"; do
@@ -24,6 +24,10 @@ for id in "$@"; do
   if [[ "$id" == 8 ]]; then params+=(--set angle=0.67 --set light=0.76 --set twist=0.74); fi
   if [[ "$id" == 9 ]]; then params+=(--set angle=0.19 --set light=1.93 --set twist=1.16); fi
   if [[ "$id" == 10 ]]; then params+=(--set angle=0.71 --set light=0.92); fi
+  if [[ "$id" == 11 ]]; then params+=(--set angle=0.96 --set light=1.12); fi
+  if [[ "$id" == 12 ]]; then params+=(--set angle=0.43 --set light=3.23); fi
+  if [[ "$id" == 13 ]]; then params+=(--set angle=0.77 --set light=2.61); fi
+  if [[ "$id" == 14 ]]; then params+=(--set angle=0.41 --set light=1.74 --set twist=1.31); fi
   out="target/forge/$name"
   "$runner" "${params[@]}" --lint --json > "$out-lint.json"
   BLOODSHOT_SPP=5 "$runner" "${params[@]}" --at f0 --still "$out.png" --size 384x384 --scale 1

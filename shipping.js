@@ -1,4 +1,4 @@
-import { lamp, sheet, PI, TAU } from './architecture.js'
+import { lamp, sheet, PI } from './architecture.js'
 const sides = [-1, 1]
 const navy = 0x172949,
   vermilion = 0xbe3228,

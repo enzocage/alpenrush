@@ -1,9 +1,8 @@
-import { lit, unlit } from './car.js'
+import { lit } from './car.js'
 const sides = [-1, 1]
-const pi = Math.PI
 
 export function vector(v) {
-  const { paint, trim, black, glass, alloy, neon, accent, white, led, core } = v.mat
+  const { paint, trim, black, alloy, neon, accent, white, led, core } = v.mat
   v.hull([
     [-2.36, 0.824, 0.432, 0.132],
     [-2.19, 1.04, 0.531],
@@ -159,7 +158,7 @@ export function laguna(v) {
 }
 
 export function nova(v) {
-  const { paint, trim, black, glass, nickel, white, accent, neon, led, core } = v.mat
+  const { paint, trim, black, nickel, white, accent, neon, led, core } = v.mat
   v.hull([
     [-2.294, 0.94, 0.428, 0.12, 0.362, 0.92],
     [-2.053, 1.04, 0.587],

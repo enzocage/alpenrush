@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { PI, TAU, lamp, sheet, masonry, groupAt } from './architecture.js'
+import { PI, TAU, lamp, sheet, masonry } from './architecture.js'
 import { paint, mesh, random } from './world.js'
 import { part } from './forge.js'
 import { glow } from './car.js'
@@ -7,8 +7,7 @@ import { glow } from './car.js'
 const sides = [-1, 1]
 const blue = 0x65f4ff,
   rose = 0xff4b99,
-  amber = 0xffbe55,
-  peach = 0xff865b
+  amber = 0xffbe55
 const ink = 0x17122b,
   warm = lamp(0xffbb76)
 const placards = [

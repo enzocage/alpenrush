@@ -122,8 +122,7 @@ function tankfield(sites) {
 }
 const red = 0xcc2f21,
   teal = 0x14b39e,
-  strip = lamp(0xffefd0),
-  aqua = lamp(0x44fff8)
+  strip = lamp(0xffefd0)
 function marque(root, txt, x, y, z, w, h, bg, ink = '#fffbe8', yaw = 0) {
   const map = paint(1024, 256, (ctx, w, h) => {
     ctx.fillStyle = bg

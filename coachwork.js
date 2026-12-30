@@ -349,20 +349,13 @@ export class Coachwork {
     const { glass, paint, trim } = this.mat
     this.loft(glass, rows)
     for (const s of [-1, 1]) {
-      const spine = rows.map(([z, w, b, y, top, k]) => [s * w * k, top - 0.013, z])
+      const spine = rows.map(([z, w, , , top, k]) => [s * w * k, top - 0.013, z])
       this.tube(paint, 0.035, ...spine)
-      this.tube(trim, 0.021, ...rows.map(([z, w, b, y]) => [s * (w + 0.014), y - 0.006, z]))
+      this.tube(trim, 0.021, ...rows.map(([z, w, , y]) => [s * (w + 0.014), y - 0.006, z]))
       if (roof) {
         const roofLine = rows
           .slice(1, -1)
-          .map(([z, w, b, y, top, k]) => [
-            z,
-            w * k + 0.002,
-            top - 0.058,
-            top - 0.022,
-            top + 0.018,
-            0.891,
-          ])
+          .map(([z, w, , , top, k]) => [z, w * k + 0.002, top - 0.058, top - 0.022, top + 0.018, 0.891])
         if (s === 1) this.loft(paint, roofLine)
       }
     }

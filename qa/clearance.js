@@ -12,6 +12,7 @@ window.testClearance = async (index) => {
   const sites = landmarks(scene)
   if (!sites) return
   const blocked = new Set()
+  const contacts = new Map()
   const path = []
   const car = new T.Box3(new T.Vector3(-8.04, 0.015, -1.13), new T.Vector3(8.04, 4.35, 1.13))
   for (let d = 0; d < length; d += 2) {
@@ -73,6 +74,20 @@ window.testClearance = async (index) => {
               continue
             if (car.intersectsTriangle(tri.set(a, b, c))) {
               blocked.add(d)
+              let site = m
+              while (site.parent && site.parent !== scene) site = site.parent
+              const label = site.name || 'scenery'
+              if (!contacts.has(label)) {
+                const pos = (v) =>
+                  v
+                    .toArray()
+                    .map((n) => n.toFixed(2))
+                    .join(',')
+                contacts.set(
+                  label,
+                  'd=' + d + ' time=' + time + ' triangle=' + [a, b, c].map(pos).join(' / '),
+                )
+              }
               break
             }
           }
@@ -80,5 +95,10 @@ window.testClearance = async (index) => {
       }
     })
   }
-  return { course: route.name, triangles, blocked: [...blocked].slice(0, 40) }
+  return {
+    course: route.name,
+    triangles,
+    blocked: [...blocked].slice(0, 40),
+    ...(contacts.size ? { contacts: Object.fromEntries(contacts) } : {}),
+  }
 }

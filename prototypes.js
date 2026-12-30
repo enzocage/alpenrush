@@ -1,4 +1,4 @@
-import { lit, unlit } from './car.js'
+import { unlit } from './car.js'
 const sides = [-1, 1]
 const pi = Math.PI
 
@@ -87,7 +87,7 @@ export function mantis(v) {
 }
 
 export function orbit(v) {
-  const { paint, accent, glass, white, led, core, black, trim, alloy } = v.mat
+  const { paint, accent, white, led, core, black, trim } = v.mat
   v.hull([
     [-2.387, 0.949, 0.334, 0.116, 0.258, 0.89],
     [-2.13, 1.103, 0.506],

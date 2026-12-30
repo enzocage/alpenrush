@@ -101,6 +101,7 @@ export async function atmosphere(scene, maxSize) {
     new T.MeshBasicMaterial({ map, side: T.BackSide, fog: false, depthWrite: false }),
   )
   sky.renderOrder = 10
+  const aurora = route.id === 'polar' ? northernLights(sky) : null
   scene.background = new T.Color(light.horizon)
   scene.fog = new T.Fog(light.mist, 32, light.far)
   const sunlight = new T.DirectionalLight(light.sun, light.strength)
@@ -129,6 +130,7 @@ export async function atmosphere(scene, maxSize) {
     update(camera, time, progress) {
       sky.position.copy(camera.position)
       sky.position.y += 450
+      aurora?.(time)
       updateWeather?.(camera.position, time, progress)
       camera.getWorldDirection(sunlight.target.position).multiplyScalar(15).add(camera.position)
       sunlight.position.copy(sunlight.target.position).add(sunVec)
@@ -377,5 +379,38 @@ export function landscape(scene, sites) {
         tree.visible = a.center.distanceToSquared(pos) < (317 + a.radius) ** 2
       }
     },
+  }
+}
+
+// Keep the rock skyline locked to its panorama. The curtain above it is
+// continuous around the azimuth seam and moves in both directions in replays.
+function northernLights(sky) {
+  const time = { value: 0 }
+  sky.material.onBeforeCompile = (shader) => {
+    shader.uniforms.seconds = time
+    shader.fragmentShader =
+      'uniform float seconds;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+     vec2 skyUv=vMapUv;
+     float height=skyUv.y;
+     float mask=smoothstep(.193,.377,height);
+     float t=seconds*.37;
+     float a=skyUv.x*6.2831853;
+     float bend=sin(4.*a+t)+.441*cos(13.*a+1.41*t+height*4.4);
+     vec2 flowing=skyUv+mask*vec2(.008*bend+.003*cos(33.*a+height*21.+t),.022*sin(3.*a+height*2.7-t));
+     vec3 pano=texture2D(map,flowing).rgb;
+     float ribbon=.234+.142*sin(3.*a+t*.39)+.051*cos(8.*a+t)+.016*bend;
+     float halo=exp(-abs(height-ribbon)*11.)*mask;
+     float streamer=.55+.263*sin(413.*a+2.*t+height*4.)+.18*sin(227.*a+13.*height-t);
+     pano*=1.+mask*.142*bend;
+     pano+=halo*streamer*mix(vec3(.169,.071,.556),vec3(.039,.589,.261),.5+.5*sin(a*7.+t));
+     diffuseColor*=vec4(pano,1.);
+   `,
+      )
+  }
+  return (t) => {
+    time.value = t
   }
 }

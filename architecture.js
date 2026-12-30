@@ -333,6 +333,7 @@ export function sitesFor(scene) {
       const p = f.position.addScaledVector(f.side, lane)
       if (clear) sites.reserve(p.x, p.z, clear)
       const g = groupAt(scene, p.x, p.y, p.z, f.yaw + angle)
+      g.name = routeSiteName(distance, lane)
       objects.push([g, range * range])
       return g
     },
@@ -385,4 +386,8 @@ export function sitesFor(scene) {
     },
   }
   return sites
+}
+
+function routeSiteName(distance, lane) {
+  return Math.round(distance) + ' m / ' + lane.toFixed(1) + ' m'
 }

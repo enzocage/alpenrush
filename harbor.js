@@ -1,5 +1,5 @@
 import { Vector3 } from 'three'
-import { lamp, sheet, masonry, groupAt, PI, TAU } from './architecture.js'
+import { lamp, sheet, masonry, groupAt, PI } from './architecture.js'
 import { water } from './terrain.js'
 import { cargo, hull, wheelhouse } from './shipping.js'
 import { frame } from './track.js'

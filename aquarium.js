@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { lamp, sheet, PI, TAU } from './architecture.js'
+import { lamp, sheet, PI } from './architecture.js'
 import { frame } from './track.js'
 import { animal } from './marine.js'
 import { mesh, random } from './world.js'

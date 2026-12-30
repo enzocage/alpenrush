@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { lamp, sheet, masonry, groupAt, PI, TAU } from './architecture.js'
+import { lamp, sheet, masonry, PI, TAU } from './architecture.js'
 import { water } from './terrain.js'
 import { random } from './world.js'
 const sides = [-1, 1]

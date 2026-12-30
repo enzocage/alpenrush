@@ -22,7 +22,7 @@ function auxiliaries(v, x, y, z, r) {
 }
 
 export function rift(v) {
-  const { paint, accent, neon, alloy, black, trim, iron, glass, white, led, core } = v.mat
+  const { paint, accent, alloy, black, trim, iron, white, led, core } = v.mat
   v.hull(
     [
       [-2.304, 0.911, 1.079, 0.407, 0.988, 0.908],
@@ -90,7 +90,7 @@ export function rift(v) {
 }
 
 export function fjord(v) {
-  const { paint, trim, glass, black, accent, white, led, core, alloy } = v.mat
+  const { paint, trim, black, accent, white, led, core } = v.mat
   v.hull(
     [
       [-2.093, 0.895, 0.676, 0.133],
@@ -153,7 +153,7 @@ export function fjord(v) {
 }
 
 export function tempest(v) {
-  const { paint, trim, black, alloy, accent, white, core, glass, led } = v.mat
+  const { trim, black, alloy, accent, white } = v.mat
   v.hull(
     [
       [-2.268, 0.963, 0.685, 0.091],
@@ -209,7 +209,7 @@ export function tempest(v) {
 }
 
 export function dune(v) {
-  const { paint, accent, neon, rim, nickel, trim, black, iron, white, led, core, glass } = v.mat
+  const { paint, accent, rim, nickel, trim, black, iron, white, led, glass } = v.mat
   v.loft(paint, [
     [-1.954, 0.524, 0.445, 0.534, 0.672, 0.816],
     [-1.436, 0.647, 0.378, 0.654, 0.849, 0.736],

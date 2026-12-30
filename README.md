@@ -11,7 +11,7 @@ Wähle am Start einen Kurs per Klick oder mit **1 bis 4**. Halte **W** oder **�
 | 1 | Alpenpass | 2,15 km | Alpendorf, Eisenbahnviadukt, Seilbahn, Holzbrücke, See und Burg |
 | 2 | Neonhafen | 2,44 km | Nachtmarkt, Containerterminal, Schrägseilbrücke, Riesenrad und Glastunnel |
 | 3 | Kupfercanyon | 2,64 km | Sandsteinbögen, Sonnentor, Erzmine, Fossilienpass, Diner, Oase und Flugplatz |
-| 4 | Eisfjord | 2,24 km | Eisberge, Polarlicht und Gletschertunnel |
+| 4 | Eisfjord | 2,24 km | Eisbrecher, Forschungsstation, Gletscherhöhlen, Fischerdorf, Geysire, Walbucht, Bogenbrücke und Observatorium |
 
 ## Fahren
 
@@ -142,3 +142,11 @@ Wähle **Kurs 3**. Nach den Sandsteinbögen führt die Straße durch die Terrass
 - [geology.js](geology.js) legt die Gesteinsschichten über einzelne Felsen und die Unterseiten der Bögen. [sunlight.js](sunlight.js) projiziert die statischen Geometrien in Sonnenrichtung auf Boden und Asphalt.
 - [pueblo.js](pueblo.js), [mine.js](mine.js), [fossils.js](fossils.js), [roadhouse.js](roadhouse.js), [oasis.js](oasis.js) und [airfield.js](airfield.js) enthalten die Abschnitte. Animierte Teile richten sich nach der Rennzeit. Dazu gehören die Schubstangen der Lok, das Gestänge der Pumpen, die Wasserfälle und die Rauchspuren der Flugzeuge.
 - Mit `npm run test:field` fährt ein Testfahrer jede Kombination aus Wagen, Strecke und Schwierigkeit. Der Test prüft Platzierung, Zeitmessung, Fahrbahngrenzen und die Nullgeschwindigkeit nach einem Impulstreffer. Er benötigt keinen Browser.
+
+## Eisfjord ab 0.12
+
+Auf **Kurs 4** geht es am Eisbrecher entlang zum Leuchtturm und weiter unter der gläsernen Verbindung der Forschungsstation Polaris hindurch. Am Ausgang der beiden blauen Gletscherhöhlen erreichst du das Fischerdorf. Bremse dort vor der engen Linkskurve am zweiten Leuchtturm. Hinter dem Kraftwerk springen Buckelwale zwischen den Eisschollen. Die drei Brückenbögen führen zum Observatorium. Auf der glatten Fahrbahn ist die letzte Linkskehre besonders anspruchsvoll.
+
+- [icebreaker.js](icebreaker.js), [station.js](station.js) und [fishing.js](fishing.js) erzeugen Hafen, Station und Dorf. [nordic.js](nordic.js) stellt gemeinsame Bauteile bereit.
+- [icefield.js](icefield.js) erzeugt einzelne Eisberge und die gekrümmten Höhlen. Die Frostkarte von Bloodshot steuert die feinen Strukturen auf den Eisflächen. [geothermal.js](geothermal.js) berechnet die Bahnen der Wassertropfen am Geysir.
+- [whaleBay.js](whaleBay.js) steuert Tiere und Gischt, [aurora.js](aurora.js) die Beleuchtung der Brücken. [observatory.js](observatory.js) erzeugt die Funkantennen und den Hubschrauber. Im Replay laufen diese Bewegungen wie das Rennen mit der aufgezeichneten Zeit.

@@ -28,8 +28,12 @@ npm run build
 | 8 | Seilrad | Erzförderung |
 | 9 | Sonnenscheibe | Felsentempel |
 | 10 | Yucca | Bepflanzung der Felsstadt und der Oase |
+| 11 | Papageitaucher | Kolonien in der Walbucht |
+| 12 | Leuchtboje | Fahrwasser im Eisfjord |
+| 13 | Pistenraupe | Forschungsstation und Observatorium |
+| 14 | Vertikale Windturbine | Stromversorgung von Polaris |
 
-Sind die Modelle bereits vorhanden, erzeugt etwa `bash cinema/forge.sh ../bloodshot 8 9 10` gezielt die drei Wüstenmodelle neu.
+Sind die Modelle bereits vorhanden, erzeugt etwa `bash cinema/forge.sh ../bloodshot 8 9 10` gezielt die drei Wüstenmodelle neu. Die vier Modelle für den Eisfjord lassen sich mit `bash cinema/forge.sh ../bloodshot 11 12 13 14` einzeln nachbauen.
 
 Der Geometrietest prüft Positionen, Normalen, UV-Koordinaten, Dreiecksindizes, Abmessungen und Leuchteinsätze. [build.js](../build.js) komprimiert die GLB-Daten und integriert sie in die eigenständige HTML-Datei. Der Renderer wechselt abhängig von Abstand und Maßstab zwischen den Modellen. Instanzen teilen Geometrie und Materialien. [marine.js](../marine.js) animiert Flossen und Tentakel auf der Grafikkarte. Die Rennzeit steuert die Bewegung auch in der Wiederholung.
 

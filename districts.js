@@ -223,7 +223,7 @@ function outcrop(rand, ice) {
   const n = ice ? 11 : 22
   const radii = Array.from({ length: n }, () => 0.85 + 0.28 * rand())
   const tops = Array.from({ length: n }, () => (ice ? 0.54 + 0.54 * rand() : 0.94 + 0.08 * rand()))
-  const layers = shape.map(([radius, h], row) =>
+  const layers = shape.map(([radius, h]) =>
     radii.map((r, j) => {
       const a = (2 * Math.PI * j) / n
       const scale = radius * (r + rand() * 0.07)
@@ -431,7 +431,8 @@ export function wilderness(scene, ice, sites, shade, weatherMap) {
     }
   }
   if (ice) {
-    for (let i = 0; i < length; i += 15) {
+    for (let i = 0; i < length; i += 27) {
+      if (i < 225 || (i > 485 && i < 1925)) continue
       const f = frame(i)
       for (const side of [-1, 1]) {
         const p = f.position.clone().addScaledVector(f.side, side * 9.39)
@@ -439,16 +440,6 @@ export function wilderness(scene, ice, sites, shade, weatherMap) {
         put(cube, white, 0x79ffff, p.x, 2.29, p.z, 0.37, 0.73, 0.37, f.yaw)
       }
     }
-    for (const d of [191, 911, 1387, 1790])
-      for (let i = 0; i < 10; i++) {
-        const f = frame(d + i * 6)
-        const center = f.position
-        for (const side of [-1, 1]) {
-          const p = center.clone().addScaledVector(f.side, side * 12.7)
-          put(profiles[i % 4], mat, 0xffffff, p.x, -1.6, p.z, 4.52, 20 + rand() * 15, 6.28, f.yaw)
-        }
-        put(profiles[i % 4], mat, 0x92e4ff, center.x, 23, center.z, 16.9, 10.5, 9, f.yaw, Math.PI)
-      }
   }
   const fly = ice ? null : balloons(scene)
   const cull = finish()

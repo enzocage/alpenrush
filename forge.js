@@ -23,6 +23,14 @@ import sundial from './assets/forge/sundial.glb'
 import sundialFar from './assets/forge/sundial-far.glb'
 import yucca from './assets/forge/yucca.glb'
 import yuccaFar from './assets/forge/yucca-far.glb'
+import puffin from './assets/forge/puffin.glb'
+import puffinFar from './assets/forge/puffin-far.glb'
+import buoy from './assets/forge/buoy.glb'
+import buoyFar from './assets/forge/buoy-far.glb'
+import snowcat from './assets/forge/snowcat.glb'
+import snowcatFar from './assets/forge/snowcat-far.glb'
+import rotor from './assets/forge/rotor.glb'
+import rotorFar from './assets/forge/rotor-far.glb'
 
 // The distributed game carries the original GLBs. No HTTP load or copy
 // of vertex data per instance is necessary when changing tracks.
@@ -55,6 +63,14 @@ export function prepareForge() {
       sundialFar,
       yucca,
       yuccaFar,
+      puffin,
+      puffinFar,
+      buoy,
+      buoyFar,
+      snowcat,
+      snowcatFar,
+      rotor,
+      rotorFar,
     }).map(async ([name, raw]) => {
       const source = raw[0] === 0x67 ? raw : unzlibSync(raw)
       const { scene } = await loader.parseAsync(

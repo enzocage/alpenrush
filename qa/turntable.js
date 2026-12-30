@@ -28,7 +28,6 @@ window.shot = (id, angle, detail = true, size = 724) => {
   const height = Math.ceil(size * 0.54)
   renderer.setSize(size, height)
   camera.aspect = size / height
-  const obj = model.group
   const tall = [5, 10].includes(id)
   const x = (angle * Math.PI) / 180
   camera.position.set(Math.sin(x) * 7.46, tall ? 2.77 : 2.39, -Math.cos(x) * 7.46)

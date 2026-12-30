@@ -29,8 +29,8 @@ pub struct Recipe {
 
 priv fn recipe(mut params:bloodshot.FilmParams) -> Recipe fails { bloodshot.Error } {
     let part=params.integer(bloodshot.IntParam {
-        name:"part",domain:.Geo,initial:0,min:0,max:10
-        help:"0 shield, 1 pulse, 2 rocket, 3 fan, 4 telescope, 5 manta, 6 humpback, 7 jellyfish, 8 hoist, 9 sundial, 10 yucca"
+        name:"part",domain:.Geo,initial:0,min:0,max:14
+        help:"0 shield, 1 pulse, 2 rocket, 3 fan, 4 telescope, 5 manta, 6 humpback, 7 jellyfish, 8 hoist, 9 sundial, 10 yucca, 11 puffin, 12 buoy, 13 snowcat, 14 wind rotor"
     })?
     let detail=params.integer(bloodshot.IntParam {
         name:"detail",domain:.Geo,initial:1,min:0,max:2
@@ -404,6 +404,149 @@ priv fn yucca(mut k:Kit,s:Recipe) {
     }
 }
 
+// A North Atlantic puffin in summer plumage. Its feet sit on Y = 0.
+priv fn puffin(mut k:Kit,s:Recipe) {
+    let n=10u64+s.detail*6u64
+    let h=2u64+s.detail
+    let wide=v(1.0,0.0,0.0)
+    let forward=v(0.0,0.0,1.0)
+    k.coat.sweep([
+        node(0.0,0.195,-0.687,0.049,0.016),node(0.0,0.226,-0.461,0.182,0.073)
+        node(0.0,0.355,-0.259,0.341,0.241),node(0.0,0.561,-0.107,0.387,0.361)
+        node(0.0,0.805,0.024,0.348,0.331),node(0.0,1.007,0.156,0.249,0.224)
+        node(0.0,1.161,0.203,0.069,0.069)
+    ],wide,n,h)
+    k.rim.sweep([
+        node(0.0,0.129,-0.292,0.061,0.044),node(0.0,0.262,-0.091,0.288,0.183)
+        node(0.0,0.448,0.088,0.338,0.229),node(0.0,0.641,0.216,0.281,0.179)
+        node(0.0,0.796,0.292,0.167,0.076),node(0.0,0.892,0.283,0.024,0.015)
+    ],wide,n,h)
+    k.coat.push_mesh(bloodshot.Mesh3D.sphere(1.0,s.detail+1u64),at(0.0,1.032,0.187).scaled(0.311,0.316,0.326))
+    for q in [-1.0f32,1.0f32] {
+        k.coat.sweep([
+            node(q*0.203,0.224,-0.616,0.036,0.019),node(q*0.322,0.377,-0.376,0.061,0.143)
+            node(q*0.374,0.526,-0.162,0.074,0.202),node(q*0.348,0.703,0.01,0.069,0.165)
+            node(q*0.257,0.839,0.027,0.026,0.046)
+        ],wide,n,h)
+        k.rim.push_mesh(bloodshot.Mesh3D.sphere(1.0,s.detail+1u64),at(q*0.185,1.051,0.291).scaled(0.14,0.203,0.205))
+        oval(mut k.inlay,q*0.295,1.103,0.394,0.044,0.068,0.046)
+        oval(mut k.coat,q*0.316,1.109,0.403,0.036,0.04,0.038)
+        oval(mut k.lamps,q*0.345,1.126,0.416,0.009,0.01,0.009)
+        rod(mut k.inlay,v(q*0.145,0.201,-0.104),v(q*0.198,0.041,-0.046),0.042,7)
+        for j in 0..3 {
+            let x=(j.to_f32()-1.0)*0.105
+            k.inlay.sweep([
+                node(q*0.196,0.047,-0.063,0.054,0.036)
+                node(q*0.224+x*0.71,0.033,0.098,0.061,0.031)
+                node(q*0.26+x,0.019,0.224-0.45*std.f32.abs(x),0.026,0.017)
+            ],wide,6,h)
+        }
+    }
+    k.inlay.sweep([
+        node(0.0,1.048,0.423,0.166,0.172),node(0.0,1.021,0.562,0.146,0.159)
+        node(0.0,0.983,0.692,0.08,0.105),node(0.0,0.911,0.808,0.013,0.011)
+    ],wide,n,h)
+    for q in [-1.0f32,1.0f32] {
+        k.lamps.sweep([
+            node(q*0.028,1.198,0.49,0.028,0.016),node(q*0.154,1.054,0.544,0.022,0.015)
+            node(q*0.131,0.958,0.586,0.019,0.008),node(q*0.072,0.894,0.632,0.015,0.011)
+        ],forward,5,h)
+    }
+}
+
+// Spar buoy with a hollow cage around its signalling light.
+priv fn buoy(mut k:Kit,s:Recipe) {
+    let n=12u64+12u64*s.detail
+    k.inlay=bloodshot.Mesh3D.lathe([
+        p(0.0,-0.749),p(0.098,-0.751),p(0.121,-0.49),p(0.398,-0.267),p(0.563,-0.132)
+        p(0.564,0.038),p(0.511,0.163),p(0.442,0.208),p(0.185,0.214),p(0.144,0.377),p(0.0,0.377)
+    ],n)
+    k.coat.push_mesh(bloodshot.Mesh3D.ring(0.549,0.597,0.087,0.016,n),at(0.0,-0.032,0.0))
+    k.rim.push_mesh(bloodshot.Mesh3D.ring(0.45,0.531,0.059,0.007,n),at(0.0,0.151,0.0))
+    k.rim.push_mesh(bloodshot.Mesh3D.ring(0.054,0.205,0.066,0.008,n),at(0.0,0.824,0.0))
+    k.inlay.push_mesh(bloodshot.Mesh3D.ring(0.011,0.182,0.071,0.014,n),at(0.0,1.118,0.0))
+    k.lamps=bloodshot.Mesh3D.lathe([
+        p(0.0,0.851),p(0.131,0.851),p(0.151,0.907),p(0.153,1.018),p(0.121,1.104),p(0.0,1.104)
+    ],n)
+    for i in 0..4 {
+        let a=std.f32.TAU*i.to_f32()/4.0
+        rod(mut k.inlay,polar(0.328,a,0.21),polar(0.148,a,0.825),0.027,6)
+        rod(mut k.rim,polar(0.328,a,0.21),polar(0.148,a+1.57,0.819),0.012,5)
+        rod(mut k.coat,polar(0.164,a,0.816),polar(0.164,a,1.112),0.012,5)
+        if s.detail>0 {
+            rod(mut k.rim,polar(0.444,a,0.152),polar(0.444,a,0.321),0.018,6)
+            rod(mut k.rim,polar(0.444,a+0.29,0.152),polar(0.444,a+0.29,0.321),0.018,6)
+            rod(mut k.rim,polar(0.444,a,0.321),polar(0.444,a+0.29,0.321),0.018,6)
+        }
+    }
+}
+
+// A tracked piste groomer, with a wraparound windscreen and hydraulic blade.
+priv fn snowcat(mut k:Kit,s:Recipe) {
+    let n=7u64+5u64*s.detail
+    let b=1u64+s.detail
+    k.coat.push_beveled_box(v(0.961,0.158,1.451),0.059,b,at(0.0,0.242,-0.11))
+    k.inlay.push_beveled_box(v(0.893,0.194,1.438),0.064,b,at(0.0,0.363,-0.078))
+    k.coat.push_beveled_box(v(0.806,0.43,0.684),0.063,b,at(0.0,0.653,0.224).pitch(-0.109))
+    k.inlay.push_beveled_box(v(0.909,0.106,0.78),0.042,b,at(0.0,0.89,0.188))
+    k.rim.push_beveled_box(v(0.775,0.256,0.526),0.046,b,at(0.0,0.56,-0.433))
+    k.coat.push_box_xform(v(0.62,0.053,0.098),at(0.0,0.966,0.483),1.0)
+    k.lamps.push_box_xform(v(0.561,0.039,0.019),at(0.0,0.97,0.535),1.0)
+    for j in 0..6 {
+        let x=0.105*j.to_f32()-0.263
+        k.coat.push_box_xform(v(0.069,0.034,0.364),at(x,0.699,-0.436),1.0)
+    }
+    for q in [-1.0f32,1.0f32] {
+        rod(mut k.inlay,v(q*0.39,0.4,0.556),v(q*0.377,0.848,0.471),0.028,n)
+        rod(mut k.inlay,v(q*0.393,0.408,-0.064),v(q*0.392,0.892,-0.137),0.032,n)
+        rod(mut k.coat,v(q*0.358,0.824,0.419),v(q*0.526,0.752,0.443),0.016,n)
+        k.rim.push_beveled_box(v(0.074,0.102,0.034),0.012,1,at(q*0.52,0.729,0.437))
+        k.lamps.push_box_xform(v(0.175,0.068,0.032),at(q*0.301,0.399,0.632),1.0)
+        k.coat.push_beveled_box(v(0.217,0.298,1.438),0.099,b,at(q*0.403,0.151,-0.111))
+        for j in 0..5 {
+            let z=j.to_f32()*0.265-0.645
+            rod(mut k.rim,v(q*0.504,0.152,z),v(q*0.519,0.152,z),0.107,n)
+            rod(mut k.inlay,v(q*0.516,0.152,z),v(q*0.537,0.152,z),0.058,n)
+        }
+        if s.detail>0 {
+            for j in 0..15 {
+                let z=j.to_f32()*0.082-0.688
+                k.coat.push_box_xform(v(0.233,0.036,0.039),at(q*0.403,0.017,z),1.0)
+            }
+        }
+        rod(mut k.coat,v(q*0.203,0.316,0.471),v(q*0.31,0.156,0.89),0.036,n)
+        rod(mut k.rim,v(q*0.198,0.263,0.551),v(q*0.334,0.267,0.892),0.019,n)
+        k.inlay.push_beveled_box(v(0.728,0.306,0.08),0.026,b,at(q*0.348,0.204,0.866).yaw(q*0.234))
+        k.rim.push_box_xform(v(0.722,0.054,0.122),at(q*0.349,0.051,0.902).yaw(q*0.234),1.0)
+        k.lamps.push_box_xform(v(0.042,0.059,0.084),at(q*0.682,0.331,0.789).yaw(q*0.234),1.0)
+    }
+    rod(mut k.coat,v(0.32,0.692,-0.458),v(0.32,0.992,-0.458),0.044,n)
+    rod(mut k.inlay,v(-0.294,0.862,-0.109),v(-0.294,1.036,-0.109),0.044,n)
+    oval(mut k.lamps,-0.294,1.039,-0.109,0.045,0.036,0.044)
+}
+
+priv fn rotor(mut k:Kit,s:Recipe) {
+    let n=8u64+4u64*s.detail
+    let steps=2u64+s.detail*2u64
+    rod(mut k.coat,v(0.0,-1.07,0.0),v(0.0,1.013,0.0),0.042,n)
+    for j in 0..3 {
+        let a=std.f32.TAU*j.to_f32()/3.0
+        let b=s.twist*1.41
+        k.rim.sweep([
+            rail(0.491,a,-0.951,0.082,0.033),rail(0.566,a+0.213*b,-0.585,0.108,0.031)
+            rail(0.579,a+0.5*b,0.0,0.105,0.034),rail(0.566,a+0.787*b,0.585,0.108,0.031)
+            rail(0.491,a+b,0.951,0.082,0.033)
+        ],v(1.0,0.0,0.0),n,steps)
+        for q in [-1.0f32,1.0f32] {
+            let angle=if q<0.0 {a} else {a+b}
+            rod(mut k.coat,v(0.0,0.929*q,0.0),polar(0.491,angle,0.95*q),0.019,n)
+            rod(mut k.inlay,polar(0.49,angle,0.941*q),polar(0.491,angle,0.989*q),0.093,n)
+            oval(mut k.lamps,0.55*std.f32.cos(angle),0.978*q,0.55*std.f32.sin(angle),0.045,0.035,0.043)
+        }
+    }
+    k.lamps.push_mesh(bloodshot.Mesh3D.ring(0.019,0.102,0.043,0.009,n),at(0.0,1.013,0.0))
+}
+
 @derive(Copy)
 pub struct Workbench {
     priv spec: Recipe
@@ -423,12 +566,16 @@ priv fn light(part:i64) -> bloodshot.V3 {
     if part==8 { return v(0.955,0.133,0.019) }
     if part==9 { return v(1.0,0.474,0.05) }
     if part==10 { return v(1.0,0.203,0.036) }
+    if part==11 { return v(1.0,0.299,0.027) }
+    if part==12 { return v(1.0,0.075,0.024) }
+    if part==13 { return v(1.0,0.292,0.025) }
+    if part==14 { return v(0.063,0.963,0.96) }
     if part==3 { return v(0.011,0.841,0.898) }
     v(1.0,0.043,0.006)
 }
 priv fn populate(r:Workbench,mut scene:bloodshot.Scene3D,t:f32) {
     let a=r.spec.angle + t*std.f32.TAU
-    let mid=if r.spec.part==10 {0.63f32} else {0.0f32}
+    let mid=if r.spec.part==10 || r.spec.part==11 {0.63f32} else if r.spec.part==13 {0.48f32} else {0.0f32}
     let eye=v(4.0*std.f32.sin(a),mid+1.34,4.0*std.f32.cos(a))
     let origin=v(0.0,mid,0.0)
     let lens=bloodshot.Camera3D.photograph(eye,origin,eye.length(),0.024,0.039,9.0)
@@ -469,7 +616,8 @@ priv fn film(s:Recipe) -> bloodshot.Scene<Workbench> fails { bloodshot.Error } {
     let kit=Kit {}
     if s.part < 3 { cartridge(mut kit,s) } else if s.part==3 { turbine(mut kit,s) } else if s.part==4 { receiver(mut kit,s) }
     else if s.part==5 { manta(mut kit,s) } else if s.part==6 { whale(mut kit,s) } else if s.part==7 { jelly(mut kit,s) }
-    else if s.part==8 { hoist(mut kit,s) } else if s.part==9 { sundial(mut kit,s) } else { yucca(mut kit,s) }
+    else if s.part==8 { hoist(mut kit,s) } else if s.part==9 { sundial(mut kit,s) } else if s.part==10 { yucca(mut kit,s) }
+    else if s.part==11 { puffin(mut kit,s) } else if s.part==12 { buoy(mut kit,s) } else if s.part==13 { snowcat(mut kit,s) } else { rotor(mut kit,s) }
     let g=bloodshot.Geometry3D {}
     let rig=Workbench {
         spec:s,coat:g.add(move kit.coat),rim:g.add(move kit.rim)

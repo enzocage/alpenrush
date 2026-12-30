@@ -153,7 +153,7 @@ export function arch(sites, parent, x, z, height, radius, thickness, depth, seed
     rows = 62
   const cleave = Array.from({ length: n }, () => rand() - 0.5)
   const stretch = (v) => Math.sign(v) * pow(abs(v), 0.669)
-  const shape = shell(sites, root, n, rows, (a, t, i, j) => {
+  const shape = shell(sites, root, n, rows, (a, t, i) => {
     const u = PI * t,
       up = sin(u),
       lr = cos(u)

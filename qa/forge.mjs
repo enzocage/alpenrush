@@ -17,6 +17,10 @@ for (const name of [
   'hoist',
   'sundial',
   'yucca',
+  'puffin',
+  'buoy',
+  'snowcat',
+  'rotor',
 ].flatMap((n) => [n, n + '-far'])) {
   const bytes = await readFile(new URL('../assets/forge/' + name + '.glb', import.meta.url))
   const { scene } = await reader.parseAsync(
@@ -54,7 +58,10 @@ for (const name of [
       .map((x) => x.toFixed(3))
       .join(' × '),
   )
-  if (/(manta|whale|jelly|yucca)/.test(name)) assert.ok(size.x > 1 && size.y > 0.18 && size.z > 0.9)
+  if (/puffin/.test(name)) assert.ok(size.x > 0.71 && size.y > 1.2 && size.z > 1.37)
+  else if (/buoy|rotor/.test(name)) assert.ok(size.x > 0.87 && size.y > 1.7 && size.z > 0.88)
+  else if (/snowcat/.test(name)) assert.ok(size.x > 1.33 && size.y > 0.95 && size.z > 1.67)
+  else if (/(manta|whale|jelly|yucca)/.test(name)) assert.ok(size.x > 1 && size.y > 0.18 && size.z > 0.9)
   else
     assert.ok(
       size.x > 1.7 && size.x < 2.6 && size.y > 1.7 && size.y < 2.6 && size.z > 0.18 && size.z < 1.6,
