@@ -395,6 +395,86 @@ test('Records are independent for each course, car and difficulty and compare at
 })
 
 import { Controller, axis } from './controller.js'
+import { TouchDrive } from './touch.js'
+
+test('Touch steering is proportional, follows the original thumb and releases independently', () => {
+  const drive = new TouchDrive()
+  assert.ok(drive.start(1, 150, 500, 360, 800))
+  assert.ok(drive.start(2, 260, 500, 360, 800))
+  assert.equal(drive.start(3, 60, 300, 360, 800), false)
+  drive.move(1, 147, 500)
+  assert.equal(drive.steer, 0)
+  drive.move(1, 125, 500)
+  assert.ok(drive.steer < -0.2 && drive.steer > -0.5)
+  drive.move(1, 210, 448)
+  assert.equal(drive.steer, 1)
+  assert.ok(drive.held('Space') && drive.held('KeyW'))
+  drive.end(3)
+  assert.equal(drive.steer, 1)
+  drive.end(2)
+  assert.equal(drive.held('KeyW'), false)
+  assert.ok(drive.held('Space'))
+  drive.start(4, 225, 520, 360, 800)
+  drive.end(1)
+  assert.equal(drive.steer, 0)
+  assert.equal(drive.held('Space'), false)
+  assert.ok(drive.held('KeyW'))
+})
+
+test('Right thumb changes from gas to nitro to brake without flickering at the threshold', () => {
+  const drive = new TouchDrive()
+  drive.start(4, 600, 215, 800, 360)
+  const pedals = (y) => {
+    drive.move(4, 600, y)
+    return ['KeyW', 'ShiftLeft', 'KeyS'].map((key) => drive.held(key))
+  }
+  assert.deepEqual(pedals(215), [true, false, false])
+  assert.deepEqual(pedals(173), [true, true, false])
+  assert.deepEqual(pedals(185), [true, true, false])
+  assert.deepEqual(pedals(215), [true, false, false])
+  assert.deepEqual(pedals(185), [true, false, false])
+  assert.deepEqual(pedals(268), [false, false, true])
+  assert.deepEqual(pedals(244), [false, false, true])
+  assert.deepEqual(pedals(215), [true, false, false])
+  drive.buttons.set(5, 'KeyA')
+  drive.clear()
+  assert.deepEqual(pedals(165), [false, false, false])
+  assert.equal(drive.held('KeyA'), false)
+})
+
+test('Edge starts leave enough room for full steering and braking', () => {
+  const drive = new TouchDrive()
+  drive.start(1, 36, 290, 800, 360)
+  drive.start(2, 720, 324, 800, 360)
+  drive.move(1, 8, 290)
+  drive.move(2, 720, 350)
+  assert.equal(drive.steer, -1)
+  assert.ok(drive.held('KeyS'))
+  drive.move(1, 64, 290)
+  drive.move(2, 720, 298)
+  assert.ok(drive.steer > 0 && drive.steer < 0.5)
+  assert.ok(drive.held('KeyW') && !drive.held('ShiftLeft'))
+})
+
+test('An inward swipe uses one item per stroke and ignores diagonal braking or nitro', () => {
+  const drive = new TouchDrive()
+  drive.start(1, 600, 215, 800, 360)
+  assert.equal(drive.move(1, 535, 211), true)
+  assert.equal(drive.move(1, 524, 214), false)
+  assert.equal(drive.move(1, 565, 213), false)
+  assert.equal(drive.move(1, 535, 211), false)
+  for (const y of [265, 165]) {
+    drive.move(1, 600, 215)
+    assert.equal(drive.move(1, 530, y), false)
+    assert.equal(drive.move(1, 530, 215), false)
+  }
+  drive.move(1, 590, 215)
+  assert.equal(drive.move(1, 530, 214), true)
+  assert.ok(drive.held('KeyW'))
+  drive.end(1)
+  assert.equal(drive.move(1, 530, 214), false)
+})
+
 test('A standard gamepad filters drift, uses analog triggers and reports each press once', () => {
   const pad = new Controller()
   const device = {

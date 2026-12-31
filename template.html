@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-    <title>Alpenrush 1.0 – 3D-Rennen</title>
+    <title>Alpenrush 1.0.1 – 3D-Rennen</title>
     <!-- inline styles -->
   </head>
   <body class="grid loading">
@@ -90,6 +90,10 @@
         <kbd>W</kbd> Gas <kbd>A</kbd><kbd>D</kbd> Lenken <kbd>S</kbd> Bremse <kbd>⇧</kbd> Nitro
         <kbd>␣</kbd> Drift
       </div>
+      <div id="touchHint" class="glass">
+        <span><b>Links</b> ziehen zum Lenken</span>
+        <span><b>Rechts</b> halten für Gas</span>
+      </div>
       <div id="touch">
         <button data-key="KeyA" aria-label="Links">❮</button
         ><button data-key="KeyD" aria-label="Rechts">❯</button> <button data-key="KeyS">Bremse</button
@@ -100,7 +104,7 @@
     </main>
     <section id="garage" aria-label="Fahrzeug auswählen" hidden>
       <div id="showcase">
-        <div id="garageLogo">ALPEN<em>RUSH</em> <span>1.0</span></div>
+        <div id="garageLogo">ALPEN<em>RUSH</em> <span>1.0.1</span></div>
         <div id="modelName" aria-live="polite">
           <label><b id="modelNo"></b> <span id="modelType"></span></label>
           <h2></h2>
@@ -168,6 +172,19 @@
             <option value="2">Profi</option>
           </select>
         </label>
+        <div id="touchSettings">
+          <label
+            >Touchsteuerung
+            <select id="touchMode">
+              <option value="gestures">Gesten</option>
+              <option value="buttons">Tasten</option>
+            </select>
+          </label>
+          <div id="touchGuide">
+            <div><b>Links</b> ↔ Lenken · ↑ Driften</div>
+            <div><b>Rechts</b> Halten für Gas · ↑ Nitro · ↓ Bremsen · ← Extra</div>
+          </div>
+        </div>
         <label
           >Grafik
           <select id="quality">

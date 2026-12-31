@@ -17,17 +17,18 @@ import { createGarage } from './garage.js'
 import { Cup, classify, format } from './competition.js'
 import { gridMode, showStandings } from './scoreboard.js'
 import { Controller, navigate } from './controller.js'
+import { TouchDrive } from './touch.js'
 
 const $ = (selector) => document.querySelector(selector)
 const race = createRace(wasm)
 const dialog = $('dialog')
 const keys = new Set()
-const pads = new Map()
-const down = (...codes) => codes.some((code) => keys.has(code) || [...pads.values()].includes(code))
+const touch = new TouchDrive()
+const down = (...codes) => codes.some((code) => keys.has(code) || touch.held(code))
 const pad = new Controller()
 const gas = () => down('KeyW', 'ArrowUp') || pad.gas
 const brake = () => down('KeyS', 'ArrowDown') || pad.brake
-const steering = () => down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') || pad.steer
+const steering = () => down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') || touch.steer || pad.steer
 const splits = []
 let cupEnabled = false,
   cup
@@ -133,7 +134,7 @@ function showDialog(rows) {
 function pause() {
   if (race.done || loading || garage.active) return
   keys.clear()
-  pads.clear()
+  touch.clear()
   if (dialog.open) dialog.close()
   else showDialog()
 }
@@ -143,7 +144,7 @@ function grid() {
   replay.reset()
   dialog.close()
   keys.clear()
-  pads.clear()
+  touch.clear()
   clearTimeout(airTimer)
   $('#onAir').hidden = true
   splits.length = 0
@@ -172,7 +173,7 @@ function toggleCup() {
 }
 function finish() {
   keys.clear()
-  pads.clear()
+  touch.clear()
   const rows = classify(race, selected)
   cup?.record(route.id, rows)
   showDialog(rows)
@@ -231,25 +232,59 @@ window.addEventListener('keydown', (e) => {
   else if (!dialog.open) keys.add(e.code)
 })
 window.addEventListener('keyup', (e) => keys.delete(e.code))
-window.addEventListener('blur', () => {
+function leaveGame() {
   pad.release()
   keys.clear()
-  pads.clear()
+  touch.clear()
   if (replay.active) {
     if (!replay.paused) cinema.pause()
     return
   }
   if (running && !dialog.open) pause()
-})
-for (const b of document.querySelectorAll('#touch button')) {
-  b.onpointerdown = (e) => {
-    if (b.dataset.key === 'KeyW') audio.start()
-    b.setPointerCapture(e.pointerId)
-    pads.set(e.pointerId, b.dataset.key)
-  }
-  b.onlostpointercapture = b.onpointercancel = b.onpointerup = (e) => pads.delete(e.pointerId)
-  b.oncontextmenu = (e) => e.preventDefault()
 }
+window.addEventListener('blur', leaveGame)
+window.addEventListener('pagehide', leaveGame)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leaveGame()
+})
+
+const driveArea = $('main')
+const touchMode = $('#touchMode')
+const mobile = matchMedia('(any-pointer: coarse), (max-width: 680px)')
+touchMode.value = preference('touchMode', 'gestures') === 'buttons' ? 'buttons' : 'gestures'
+function applyTouchMode() {
+  touch.clear()
+  document.body.classList.toggle('gestures', mobile.matches && touchMode.value === 'gestures')
+}
+touchMode.onchange = () => {
+  remember('touchMode', touchMode.value)
+  applyTouchMode()
+}
+applyTouchMode()
+mobile.addEventListener('change', applyTouchMode)
+window.addEventListener('resize', () => touch.clear())
+driveArea.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || loading || garage.active || replay.active || dialog.open || race.done) return
+  const button = e.target.closest('#touch button')
+  if (button) {
+    touch.buttons.set(e.pointerId, button.dataset.key)
+  } else {
+    if (!document.body.classList.contains('gestures') || e.target.closest('button, nav, #picker')) return
+    if (!touch.start(e.pointerId, e.clientX, e.clientY, innerWidth, innerHeight)) return
+  }
+  e.preventDefault()
+  driveArea.setPointerCapture(e.pointerId)
+  if (button?.dataset.key === 'KeyW' || touch.right?.id === e.pointerId) audio.start()
+})
+driveArea.addEventListener('pointermove', (e) => {
+  if (touch.move(e.pointerId, e.clientX, e.clientY)) useItem()
+})
+for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  driveArea.addEventListener(name, (e) => touch.end(e.pointerId))
+}
+driveArea.addEventListener('contextmenu', (e) => {
+  if (mobile.matches) e.preventDefault()
+})
 
 const choices = routes.map((course, i) => {
   const b = document.createElement('button')
@@ -296,6 +331,7 @@ $('#motion').oninput = (e) => {
 }
 let dirty = true
 const cinema = theater(surface, audio, () => {
+  if (replay.active) touch.clear()
   dirty = true
 })
 let quality = preference('quality', 'auto')
@@ -467,7 +503,7 @@ async function start() {
   openGarage = () => {
     if (running || cup || dialog.open || garage.active) return
     keys.clear()
-    pads.clear()
+    touch.clear()
     garage.open(selected, (id) => {
       if (id !== selected) {
         selected = id

@@ -1,6 +1,6 @@
-# Alpenrush 1.0
+# Alpenrush 1.0.1
 
-**[Spiel herunterladen](https://github.com/enzocage/alpenrush/raw/refs/tags/v1.0.0/Alpenrush.html)** · [Spiel und Quellcode als ZIP](https://github.com/enzocage/alpenrush/archive/refs/tags/v1.0.0.zip) · [Release](https://github.com/enzocage/alpenrush/releases/tag/v1.0.0)
+**[Spiel herunterladen](https://github.com/enzocage/alpenrush/raw/refs/tags/v1.0.1/Alpenrush.html)** · [Spiel und Quellcode als ZIP](https://github.com/enzocage/alpenrush/archive/refs/tags/v1.0.1.zip) · [Release](https://github.com/enzocage/alpenrush/releases/tag/v1.0.1)
 
 Starte mit einem schwarzen 1000-PS-Challenger oder wähle einen von elf weiteren Wagen. Fahre drei Runden gegen das volle Feld oder kämpfe über alle vier Strecken um den Cup.
 
@@ -8,10 +8,10 @@ Starte mit einem schwarzen 1000-PS-Challenger oder wähle einen von elf weiteren
 
 ## In 30 Sekunden auf der Strecke
 
-1. Lade das [ZIP-Paket](https://github.com/enzocage/alpenrush/archive/refs/tags/v1.0.0.zip) herunter und entpacke es. Öffne **Alpenrush.html** in einem aktuellen Browser mit WebGL 2. Die Datei enthält das gesamte Spiel einschließlich Musik und funktioniert offline.
-2. Wähle in der Garage mit den Pfeiltasten oder per Klick ein Auto. Ziehe am großen 3D-Modell, um es zu drehen. Bestätige mit **Enter**.
-3. Wähle **1 bis 4** für den Startkurs. Mit **K** wechselst du auf Wunsch zum Cup. Über **P** stellst du die Schwierigkeit ein.
-4. Halte **W** zum Losfahren. Nach 94 Metern wartet rechts die erste goldene Rakete. Löse sie mit **E** aus.
+1. Lade das [ZIP-Paket](https://github.com/enzocage/alpenrush/archive/refs/tags/v1.0.1.zip) herunter und entpacke es. Öffne **Alpenrush.html** in einem aktuellen Browser mit WebGL 2. Die Datei enthält das gesamte Spiel einschließlich Musik und funktioniert offline.
+2. Wähle in der Garage ein Auto und tippe auf **Zur Strecke** oder bestätige mit **Enter**. Ziehe am großen 3D-Modell, um es zu drehen.
+3. Tippe auf die gewünschte Strecke oder drücke **1 bis 4**. Mit **K** wechselst du auf Wunsch zum Cup. Über **Pause** stellst du die Schwierigkeit ein.
+4. Halte die rechte Bildschirmhälfte oder **W** zum Losfahren. Nach 94 Metern wartet rechts die erste goldene Rakete. Wische mit dem rechten Daumen nach links oder drücke **E**, um sie zu zünden.
 
 ## Strecken
 
@@ -24,6 +24,20 @@ Starte mit einem schwarzen 1000-PS-Challenger oder wähle einen von elf weiteren
 | Sandsteinbögen, Sonnentor, Erzmine, Fossilienpass, Diner, Oase und Flugplatz | Eisbrecher, Forschungsstation, Gletscherhöhlen, Fischerdorf, Geysire, Walbucht und Observatorium |
 
 ## Steuerung
+
+### Touchscreen
+
+Im Hoch- und Querformat fährst du mit zwei Daumen. Beim Losfahren verschwindet der kurze Hinweis am Start. Jeder Daumen hat seinen eigenen Ausgangspunkt dort, wo du ihn aufsetzt.
+
+| Bildschirmhälfte | Geste |
+|---|---|
+| Links | Ziehe seitlich zum Lenken. Je weiter du ziehst, desto stärker schlägt das Lenkrad ein. Ziehe beim Lenken zusätzlich nach oben, um ab etwa 62 km/h zu driften. |
+| Rechts | Halte für Gas. Schiebe den Daumen nach oben für Nitro oder nach unten zum Bremsen. Zurück am Ausgangspunkt gibst du wieder Gas. |
+| Rechts | Wische waagerecht nach links, um dein Extra einzusetzen. Du kannst auch direkt auf das Extra tippen. |
+
+Hebst du einen Daumen an, bleibt der andere aktiv. Unter **Pause → Touchsteuerung** findest du die Gestenübersicht. Dort kannst du auch auf **Tasten** umstellen. Der Browser merkt sich deine Wahl, wenn lokaler Speicher verfügbar ist.
+
+### Tastatur und Gamepad
 
 | Tastatur | Standard-Gamepad | Aktion |
 |---|---|---|
@@ -42,7 +56,7 @@ Starte mit einem schwarzen 1000-PS-Challenger oder wähle einen von elf weiteren
 | R | Im Menü auswählen | Aktuelles Rennen neu starten |
 | N · M | RB während der Fahrt · Lautstärke im Menü | Nächster Musiktitel · Ton umschalten |
 
-Am Touchscreen kannst du Gas und Lenkung gleichzeitig halten. Tippe auf das Extra, um es einzusetzen. Die Controller-Belegung entspricht dem Standardlayout der Gamepad-API. Im Menü wechselst du mit dem Steuerkreuz zwischen den Einträgen und passt Werte mit links oder rechts an. A bestätigt. Wenn der Browser die Tonausgabe blockiert, drücke einmal **W** oder tippe auf **Gas**.
+Die Controller-Belegung entspricht dem Standardlayout der Gamepad-API. Im Menü wechselst du mit dem Steuerkreuz zwischen den Einträgen und passt Werte mit links oder rechts an. A bestätigt. Wenn der Browser die Tonausgabe blockiert, drücke einmal **W** oder gib per Touch Gas.
 
 ## Cup und Bestzeiten
 
@@ -103,7 +117,7 @@ Drücke während der Fahrt **V** oder wähle in der Pause beziehungsweise im Zie
 - [field.js](field.js) bündelt bei den elf Rivalen die Geometrie nach Karosserie, Rädern und Leuchten. [items.js](items.js) und [effects.js](effects.js) animieren die Extras, Bremsspuren, Partikel und den Nitro-Schub.
 - [audio.js](audio.js) mischt Motoren, Fahrtwind, Reifen, Effekte und Musik in Web Audio. [acoustics.js](acoustics.js) steuert Motorprofile, Raumklang und den Dopplereffekt.
 - [main.js](main.js) verbindet Eingabe, Kamera, Ton und Anzeige. [template.html](template.html) ist die Vorlage für den Build.
-- [controller.js](controller.js) liest analoge Eingaben. [competition.js](competition.js) und [scoreboard.js](scoreboard.js) berechnen und zeigen Bestzeiten und Cup-Wertung.
+- [controller.js](controller.js) liest das Gamepad aus. [touch.js](touch.js) erkennt Gesten und gleichzeitige Berührungen. [competition.js](competition.js) und [scoreboard.js](scoreboard.js) berechnen und zeigen Bestzeiten und Cup-Wertung.
 - [cinema/ASSETS.md](cinema/ASSETS.md) erklärt, wie Bloodshot die 3D-Modelle in zwei Detailstufen erzeugt. [forge.js](forge.js) bindet sie lokal in die Rennwelt ein.
 
 ### Webversion bauen
@@ -155,14 +169,14 @@ npm run test:play
 npm run test:finish
 npm run test:input
 npm run test:replay
-bash qa/release.sh 1.0
+bash qa/release.sh 1.0.1
 ```
 
 - **mix** decodiert alle MP3s und prüft das Signal an den Audioausgängen.
 - **road** prüft alle zwei Meter einen gut 16 Meter breiten, 4,35 Meter hohen Korridor vor und unter den modellierten Bauwerken zu vier Zeitpunkten.
 - **play** öffnet die ausgelieferte HTML-Datei mit gesperrtem Netz und testet die Garage, alle vier Kurse, das Radio und die Fahrt.
 - **finish** steuert die Spieluhr in einer Testfassung, fährt den Cup, öffnet die Wiederholung und prüft die Wertung und Bestzeiten.
-- **input** simuliert ein Standard-Gamepad und zwei gleichzeitige Touch-Eingaben im Browser.
+- **input** prüft ein simuliertes Standard-Gamepad, Gesten mit zwei Fingern im Hoch- und Querformat, abgebrochene Berührungen und die optionalen Touch-Tasten im Browser.
 - **replay** öffnet die Live-Wiederholung und überprüft das Abspielen einer kurzen Testaufnahme im Arbeitsspeicher, sofern der Browser das unterstützt.
 
 Das Release-Skript legt Spiel und Quellpaket unter `builds/` ab. Die Live-Wiederholung entsteht aus den Fahrdaten. Das Paket enthält keine vorgerenderten Filme.

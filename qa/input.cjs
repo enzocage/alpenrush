@@ -9,7 +9,12 @@ const assert = require('node:assert/strict')
     args: ['--enable-unsafe-swiftshader'],
   })
   try {
-    const p = await b.newPage({ offline: true, viewport: { width: 360, height: 800 }, hasTouch: true })
+    const p = await b.newPage({
+      offline: true,
+      viewport: { width: 360, height: 800 },
+      hasTouch: true,
+      isMobile: true,
+    })
     const errors = []
     p.on('pageerror', (e) => errors.push(String(e).slice(0, 240)))
     p.on('console', (m) => {
@@ -60,9 +65,14 @@ const assert = require('node:assert/strict')
     assert.equal(await p.getAttribute('#cup', 'aria-pressed'), 'true')
     await press(2)
     assert.equal(await p.getAttribute('#cup', 'aria-pressed'), 'false')
+    assert.equal(await p.isVisible('#touchHint'), true)
+    assert.equal(await p.isVisible('#touch'), false)
     await shot('grid-touch')
     await press(9)
     assert.equal(await p.isVisible('dialog'), true)
+    assert.equal(await p.inputValue('#touchMode'), 'gestures')
+    assert.equal(await p.isVisible('#touchGuide'), true)
+    await shot('touch-settings')
     await p.selectOption('#quality', 'low')
     await press(1)
     await p.evaluate(() => {
@@ -76,10 +86,55 @@ const assert = require('node:assert/strict')
     await p.waitForSelector('dialog[open]')
     console.log('Gamepad, cup, partial throttle, disconnect pause')
     await p.locator('#reset').tap()
-    await p.setViewportSize({ width: 800, height: 360 })
-    await p.waitForSelector('#touch')
-    await shot('landscape')
     const session = await p.context().newCDPSession(p)
+    const fingers = (type, ...touchPoints) =>
+      session.send('Input.dispatchTouchEvent', { type, touchPoints })
+    // Both touches start over HUD elements, with just 36 px left to brake.
+    const gas = { x: 295, y: 764, id: 1 },
+      steer = { x: 48, y: 744, id: 2 }
+    await fingers('touchStart', gas, steer)
+    await p.waitForFunction(() => Number(document.getElementById('speed').textContent) > 20)
+    assert.equal(await p.isVisible('#touch'), false)
+    assert.equal(await p.isVisible('#touchHint'), false)
+    await fingers('touchMove', { ...gas, y: gas.y - 58 }, { ...steer, x: steer.x + 32 })
+    await p.waitForFunction(() => document.getElementById('cue').textContent === 'Nitro')
+    await shot('portrait')
+    await fingers('touchMove', { ...gas, y: gas.y + 26 }, steer)
+    await p.waitForFunction(() => Number(document.getElementById('speed').textContent) < 4)
+    // A held finger must not restart the car after a pause and reset.
+    await fingers('touchMove', gas, steer)
+    await p.waitForFunction(() => Number(document.getElementById('speed').textContent) > 10)
+    await p.keyboard.press('p')
+    await p.keyboard.press('r')
+    await p.waitForSelector('#touchHint')
+    await fingers('touchMove', { ...gas, y: gas.y - 60 }, steer)
+    await fingers('touchEnd')
+    assert.equal(await p.isVisible('#touchHint'), true)
+    console.log('Portrait gestures, throttle, steering, nitro, edge braking and pause reset')
+    await p.setViewportSize({ width: 800, height: 360 })
+    await p.waitForSelector('#touchHint')
+    await p.locator('#camera').tap()
+    await shot('landscape-grid')
+    assert.equal(await p.isVisible('#touchHint'), true)
+    await p.locator('#camera').tap()
+    await p.locator('#camera').tap()
+    await fingers('touchStart', { x: 664, y: 258, id: 1 }, { x: 105, y: 262, id: 2 })
+    await p.waitForFunction(() => Number(document.getElementById('speed').textContent) > 20)
+    await shot('landscape')
+    assert.equal(await p.isVisible('#touch'), false)
+    await fingers('touchCancel')
+    const lastSpeed = Number(await p.textContent('#speed'))
+    await p.waitForFunction(
+      (speed) => Number(document.getElementById('speed').textContent) < speed,
+      lastSpeed,
+    )
+    await p.locator('#pause').tap()
+    await p.selectOption('#touchMode', 'buttons')
+    assert.equal(await p.isVisible('#touchGuide'), false)
+    await p.locator('#reset').tap()
+    await p.waitForSelector('#touch')
+    await shot('buttons')
+    console.log('Landscape gestures, camera, release on cancel, switching controls')
     const point = async (key) => {
       const { x, y, width, height } = await p
         .locator('#touch button[data-key="' + key + '"]')
@@ -89,9 +144,9 @@ const assert = require('node:assert/strict')
     const go = await point('KeyW'),
       turn = await point('KeyD')
     const lane = await p.getAttribute('#ownDot', 'cx')
-    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [go, turn] })
+    await fingers('touchStart', go, turn)
     await p.waitForFunction(() => Number(document.getElementById('speed').textContent) > 12)
-    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await fingers('touchEnd')
     await p.locator('#pause').tap()
     await p.waitForSelector('dialog[open]')
     assert.notEqual(await p.getAttribute('#ownDot', 'cx'), lane)

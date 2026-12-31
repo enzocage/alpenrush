@@ -277,6 +277,8 @@ kbd:last-child {
   margin-left: 1rem;
 }
 #touch,
+#touchHint,
+#touchSettings,
 [hidden],
 #help[hidden] {
   display: none;
@@ -325,7 +327,7 @@ footer {
   margin-top: 1.5rem;
   line-height: 1.7;
 }
-@media (pointer: coarse), (max-width: 680px) {
+@media (any-pointer: coarse), (max-width: 680px) {
   :root {
     --pad: 1.2rem;
   }
@@ -523,7 +525,7 @@ dialog {
   overflow-y: auto;
   touch-action: pan-y;
 }
-@media (pointer: coarse), (max-width: 680px) {
+@media (any-pointer: coarse), (max-width: 680px) {
   #touch button:nth-child(4) {
     background: var(--accent);
     color: var(--ink);
@@ -837,6 +839,7 @@ body.loading #loading {
     bottom: 9.2rem;
   }
 }
+#touchMode,
 #quality,
 #difficulty {
   font: 700 1.06rem Barlow;
@@ -920,7 +923,7 @@ body.loading #loading {
 .watching #onAir {
   display: none;
 }
-@media (pointer: coarse), (max-width: 680px) {
+@media (any-pointer: coarse), (max-width: 680px) {
   #onAir {
     bottom: 8.25rem;
     font-size: 0.95rem;
@@ -934,5 +937,76 @@ body.loading #loading {
   }
   #onAir {
     bottom: 12rem;
+  }
+}
+
+/* Fingers can land on the HUD or on the road. Controls in the header and
+   the inventory button still receive ordinary taps. */
+@media (any-pointer: coarse), (max-width: 680px) {
+  main {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+  #touchSettings {
+    display: block;
+  }
+}
+.gestures main {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+.gestures #touch,
+body:not(.gestures) #touchGuide {
+  display: none;
+}
+.gestures #map,
+.gestures #speedometer {
+  margin-bottom: 0;
+  bottom: calc(1.7rem + env(safe-area-inset-bottom, 0px));
+}
+.gestures.grid #touchHint {
+  display: flex;
+  align-items: center;
+  bottom: calc(1.65rem + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: clamp(13px, 1.16rem, 19px);
+  letter-spacing: 0.02em;
+  padding: 0.7em 1.05em;
+  pointer-events: none;
+}
+#touchHint b,
+#touchGuide b {
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--accent);
+}
+#touchHint span + span {
+  border-left: 1px solid #ffffff47;
+  margin-left: 0.8em;
+  padding-left: 0.8em;
+}
+#touchGuide {
+  margin: 0.65rem 0 0.95rem;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: #d3deef;
+}
+#touchGuide b {
+  display: inline-block;
+  width: 4.2em;
+  font-size: 0.9em;
+}
+@media (max-width: 590px) and (min-height: 521px), (max-width: 499px) {
+  .gestures.grid #touchHint {
+    bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (min-width: 591px) {
+  .gestures #onAir {
+    bottom: calc(1.65rem + env(safe-area-inset-bottom, 0px));
   }
 }
